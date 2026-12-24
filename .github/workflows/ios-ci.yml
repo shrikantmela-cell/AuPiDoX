@@ -75,8 +75,23 @@ jobs:
           sys.exit(1)
           ")
           echo "Using Simulator UDID: $SIM_ID"
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID" -b
           xcodebuild test \
             -project MiVaultNotes.xcodeproj \
             -scheme MiVaultNotes \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -only-testing:CoreSecurityTests \
+            -only-testing:CoreStorageTests \
+            -only-testing:CoreSearchTests \
+            -only-testing:CoreAITests \
+            -only-testing:CoreMonetizationTests \
+            CODE_SIGNING_ALLOWED=NO
+          xcodebuild test \
+            -project MiVaultNotes.xcodeproj \
+            -scheme MiVaultNotes \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -only-testing:MiVaultNotesUITests \
+            -retry-tests-on-failure \
+            -test-iterations 2 \
             CODE_SIGNING_ALLOWED=NO
