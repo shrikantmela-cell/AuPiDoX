@@ -98,8 +98,10 @@ final class CoreSecurityTests: XCTestCase {
         )
         try await session.configurePINs(realPIN: "9876")
 
-        XCTAssertEqual(try await session.unlockWithPIN("0000"), .denied)
-        XCTAssertEqual(try await session.unlockWithPIN("1111"), .denied)
+        let firstAttempt = try await session.unlockWithPIN("0000")
+        XCTAssertEqual(firstAttempt, .denied)
+        let secondAttempt = try await session.unlockWithPIN("1111")
+        XCTAssertEqual(secondAttempt, .denied)
         let third = try await session.unlockWithPIN("2222")
         XCTAssertEqual(third, .rateLimited(retryAfter: 5))
 
@@ -112,7 +114,8 @@ final class CoreSecurityTests: XCTestCase {
 
         // Advance past 5s cooldown; another failure escalates backoff to 15s.
         clock.advance(by: 6)
-        XCTAssertEqual(try await session.unlockWithPIN("3333"), .rateLimited(retryAfter: 15))
+        let fourthAttempt = try await session.unlockWithPIN("3333")
+        XCTAssertEqual(fourthAttempt, .rateLimited(retryAfter: 15))
 
         // Advance past 15s; correct PIN succeeds and resets failure counter.
         clock.advance(by: 16)
