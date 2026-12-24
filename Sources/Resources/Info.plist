@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>MiVaultNotes</string>
+	<string>AuPiDoX</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -25,7 +25,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Use Face ID to securely unlock your encrypted Secret Vault and keep private notes protected on this device.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Record voice notes offline so MiVaultNotes can turn speech into structured notes and checklists on your device.</string>
+	<string>Record voice notes offline so AuPiDoX can turn speech into structured notes and checklists on your device.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Transcribe your voice memos on-device into editable notes and action items without sending audio to external servers.</string>
 	<key>NSCameraUsageDescription</key>

@@ -3,6 +3,7 @@ import CoreMonetization
 import CoreSearch
 import CoreSecurity
 import CoreStorage
+import DesignSystem
 import FeatureEditor
 import FeatureHome
 import FeatureOnboarding
@@ -10,11 +11,6 @@ import FeatureSettings
 import FeatureTasks
 import FeatureVault
 import SwiftUI
-
-private struct DefaultBiometrics: BiometricAuthenticating {
-    func canEvaluateBiometrics() -> Bool { false }
-    func evaluate(reason: String) async throws -> Bool { false }
-}
 
 @main
 struct MiVaultNotesApp: App {
@@ -28,7 +24,7 @@ struct MiVaultNotesApp: App {
 
     private let mainDB = MainDatabase()
     private let storeManager = StoreKitManager()
-    private let sessionManager = VaultSessionManager(biometrics: DefaultBiometrics())
+    private let sessionManager = VaultSessionManager(biometrics: LocalAuthenticationBiometrics())
     private let vaultSearch = EphemeralVaultSearchService()
 
     var body: some Scene {
@@ -57,15 +53,35 @@ struct MiVaultNotesApp: App {
 
                 if showPrivacyBlur {
                     Rectangle()
-                        .fill(.ultraThinMaterial)
+                        .fill(MiTheme.royalNavy.opacity(0.96))
                         .ignoresSafeArea()
-                        .overlay(Image(systemName: "lock.shield").font(.largeTitle))
-                        .accessibilityLabel("Privacy shield active")
+                        .overlay(
+                            VStack(spacing: 12) {
+                                Image("AuPiDoXLogo")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 96, height: 96)
+                                    .clipShape(RoundedRectangle(cornerRadius: 22))
+                                Text("AuPiDoX")
+                                    .font(.title2.bold())
+                                    .foregroundStyle(MiTheme.brandGold)
+                                Text("Infinite Wisdom, Sealed in Gold")
+                                    .font(.caption)
+                                    .foregroundStyle(.white.opacity(0.85))
+                            }
+                        )
+                        .accessibilityLabel("AuPiDoX privacy shield active")
                 }
+            }
+            .task {
+                await storeManager.startTransactionListener()
+                _ = try? await storeManager.syncCurrentEntitlements()
             }
             .onChange(of: scenePhase) { _, nextPhase in
                 let shouldBlur = nextPhase != .active
-                showPrivacyBlur = shouldBlur
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    showPrivacyBlur = shouldBlur
+                }
                 if shouldBlur {
                     Task {
                         await vaultSearch.purgeAndZeroize()

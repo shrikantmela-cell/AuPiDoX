@@ -271,25 +271,71 @@ public actor WidgetSnapshotStore {
     }
 }
 
-/// Password-encrypted `.vaultbackup` archive serializer using AES-256-GCM.
+/// Password-encrypted `.vaultbackup` archive serializer using a versioned header,
+/// random 32-byte per-backup salt, salted PBKDF2-HMAC-SHA256, and AES-256-GCM with AAD-bound header.
+/// Binary layout: `[MAGIC: "APDXBKP1" (8B)] [VERSION: 0x01 (1B)] [ITERATIONS: UInt32 BE (4B)] [SALT: 32B] [CIPHERTEXT]`
 public struct EncryptedBackupArchive: Sendable {
-    private let crypto: any VaultCryptoProviding
-    private static let salt = Data("mivaultnotes.backup.v1".utf8)
-    private static let aad = Data("mivaultnotes-vaultbackup-v1".utf8)
+    public static let magic = Data("APDXBKP1".utf8)
+    public static let formatVersion: UInt8 = 1
+    public static let saltByteCount: Int = 32
+    public static let headerByteCount: Int = 8 + 1 + 4 + 32
 
-    public init(crypto: any VaultCryptoProviding = PlatformVaultCrypto()) {
+    private let crypto: any VaultCryptoProviding
+    private let iterations: Int
+
+    public init(
+        crypto: any VaultCryptoProviding = PlatformVaultCrypto(),
+        iterations: Int = PlatformVaultCrypto.defaultPBKDF2Iterations
+    ) {
         self.crypto = crypto
+        self.iterations = max(iterations, 10_000)
     }
 
     public func export(notes: [Note], password: String) throws -> Data {
-        let key = try crypto.deriveKey(rootKey: Data(password.utf8), salt: Self.salt, info: Data("backup".utf8))
+        let salt = try crypto.randomBytes(count: Self.saltByteCount)
+        let key = try crypto.derivePasswordKey(password: password, salt: salt, iterations: iterations)
+        var header = Data()
+        header.append(Self.magic)
+        header.append(Self.formatVersion)
+        var bigEndianIterations = UInt32(iterations).bigEndian
+        header.append(Data(bytes: &bigEndianIterations, count: 4))
+        header.append(salt)
+
         let payload = try JSONEncoder().encode(notes)
-        return try crypto.seal(payload, key: key, associatedData: Self.aad)
+        let ciphertext = try crypto.seal(payload, key: key, associatedData: header)
+
+        var archive = Data()
+        archive.append(header)
+        archive.append(ciphertext)
+        return archive
     }
 
     public func `import`(archive: Data, password: String) throws -> [Note] {
-        let key = try crypto.deriveKey(rootKey: Data(password.utf8), salt: Self.salt, info: Data("backup".utf8))
-        let plaintext = try crypto.open(archive, key: key, associatedData: Self.aad)
+        guard archive.count > Self.headerByteCount else {
+            throw CoreSecurityError.invalidCiphertextFormat
+        }
+        let header = archive.prefix(Self.headerByteCount)
+        let magicSlice = header.prefix(8)
+        guard magicSlice == Self.magic else {
+            throw CoreSecurityError.invalidCiphertextFormat
+        }
+        let versionByte = header[header.index(header.startIndex, offsetBy: 8)]
+        guard versionByte == Self.formatVersion else {
+            throw CoreSecurityError.invalidCiphertextFormat
+        }
+        let iterStart = header.index(header.startIndex, offsetBy: 9)
+        let iterEnd = header.index(iterStart, offsetBy: 4)
+        let iterBytes = Array(header[iterStart..<iterEnd])
+        let parsedIterations = Int(
+            (UInt32(iterBytes[0]) << 24)
+                | (UInt32(iterBytes[1]) << 16)
+                | (UInt32(iterBytes[2]) << 8)
+                | UInt32(iterBytes[3])
+        )
+        let salt = Data(header.suffix(Self.saltByteCount))
+        let ciphertext = Data(archive.dropFirst(Self.headerByteCount))
+        let key = try crypto.derivePasswordKey(password: password, salt: salt, iterations: parsedIterations)
+        let plaintext = try crypto.open(ciphertext, key: key, associatedData: Data(header))
         return try JSONDecoder().decode([Note].self, from: plaintext)
     }
 }

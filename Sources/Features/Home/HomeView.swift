@@ -101,7 +101,7 @@ public struct HomeView: View {
                 .padding()
                 .accessibilityLabel("New Note")
             }
-            .navigationTitle("MiVaultNotes")
+            .navigationTitle("AuPiDoX")
         }
     }
 }

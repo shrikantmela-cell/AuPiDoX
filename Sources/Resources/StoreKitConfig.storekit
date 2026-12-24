@@ -9,12 +9,12 @@
       "localizations" : [
         {
           "description" : "One-time lifetime unlock for E2EE Sync, unlimited Version Time-Machine, Pro Themes, and Advanced On-Device AI.",
-          "displayName" : "MiVaultNotes Pro Lifetime",
+          "displayName" : "AuPiDoX Pro Lifetime",
           "locale" : "en_US"
         }
       ],
       "productID" : "com.mivaultnotes.pro.lifetime",
-      "referenceName" : "MiVaultNotes Pro Lifetime",
+      "referenceName" : "AuPiDoX Pro Lifetime",
       "type" : "NonConsumable"
     }
   ],
@@ -31,11 +31,11 @@
       "localizations" : [
         {
           "description" : "Optional Pro supporter features. Your local notes, tasks, Secret Vault, search, and exports remain free forever.",
-          "displayName" : "MiVaultNotes Pro",
+          "displayName" : "AuPiDoX Pro",
           "locale" : "en_US"
         }
       ],
-      "name" : "MiVaultNotes Pro",
+      "name" : "AuPiDoX Pro",
       "subscriptions" : [
         {
           "adHocOffers" : [],
@@ -54,7 +54,7 @@
           ],
           "productID" : "com.mivaultnotes.pro.monthly",
           "recurringSubscriptionPeriod" : "P1M",
-          "referenceName" : "MiVaultNotes Pro Monthly",
+          "referenceName" : "AuPiDoX Pro Monthly",
           "subscriptionGroupID" : "31000001",
           "type" : "RecurringSubscription"
         },
@@ -80,7 +80,7 @@
           ],
           "productID" : "com.mivaultnotes.pro.annual",
           "recurringSubscriptionPeriod" : "P1Y",
-          "referenceName" : "MiVaultNotes Pro Annual",
+          "referenceName" : "AuPiDoX Pro Annual",
           "subscriptionGroupID" : "31000001",
           "type" : "RecurringSubscription"
         }

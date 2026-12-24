@@ -1,4 +1,10 @@
 import Foundation
+#if canImport(Darwin)
+import Darwin
+#endif
+#if canImport(CommonCrypto)
+import CommonCrypto
+#endif
 #if canImport(CryptoKit)
 import CryptoKit
 #elseif canImport(COpenSSLLinux)
@@ -8,6 +14,8 @@ import COpenSSLLinux
 /// Errors emitted by `CoreSecurity` cryptographic and session components.
 public enum CoreSecurityError: Error, Equatable, Sendable {
     case invalidKeyLength
+    case invalidIterationCount
+    case invalidSaltLength
     case encryptionFailed
     case decryptionFailed
     case invalidCiphertextFormat
@@ -36,6 +44,7 @@ public struct VaultAccessGrant: Sendable, Equatable {
 public enum VaultAuthOutcome: Sendable, Equatable {
     case realVault(VaultAccessGrant)
     case decoyVault(VaultAccessGrant)
+    case rateLimited(retryAfter: TimeInterval)
     case denied
 }
 
@@ -47,45 +56,57 @@ public enum VaultAutoLockInterval: TimeInterval, CaseIterable, Sendable, Codable
     case fiveMinutes = 300
 }
 
-/// Best-effort in-memory buffer zeroization helper.
+/// Non-optimizable in-memory buffer zeroization helper (`memset_s` on Darwin, `OPENSSL_cleanse` on Linux).
 public final class MemoryZeroizer: Sendable {
     public static func zeroize(_ bytes: inout [UInt8]) {
-        bytes.withUnsafeMutableBufferPointer { buffer in
-            guard let base = buffer.baseAddress else { return }
-            #if canImport(COpenSSLLinux)
-            OPENSSL_cleanse(base, buffer.count)
-            #else
-            memset(base, 0, buffer.count)
-            #endif
+        let count = bytes.count
+        if count > 0 {
+            bytes.withUnsafeMutableBufferPointer { buffer in
+                guard let base = buffer.baseAddress else { return }
+                #if canImport(Darwin)
+                _ = memset_s(base, count, 0, count)
+                #elseif canImport(COpenSSLLinux)
+                OPENSSL_cleanse(base, count)
+                #else
+                memset(base, 0, count)
+                #endif
+            }
         }
         bytes.removeAll(keepingCapacity: false)
     }
 
     public static func zeroize(_ data: inout Data) {
         let count = data.count
-        guard count > 0 else { return }
-        data.withUnsafeMutableBytes { rawBuffer in
-            guard let base = rawBuffer.baseAddress else { return }
-            #if canImport(COpenSSLLinux)
-            OPENSSL_cleanse(base, count)
-            #else
-            memset(base, 0, count)
-            #endif
+        if count > 0 {
+            data.withUnsafeMutableBytes { rawBuffer in
+                guard let base = rawBuffer.baseAddress else { return }
+                #if canImport(Darwin)
+                _ = memset_s(base, count, 0, count)
+                #elseif canImport(COpenSSLLinux)
+                OPENSSL_cleanse(base, count)
+                #else
+                memset(base, 0, count)
+                #endif
+            }
         }
         data = Data()
     }
 }
 
-/// Cryptographic abstraction for AES-256-GCM sealing/opening and HKDF-SHA256 derivation.
+/// Cryptographic abstraction for AES-256-GCM, HKDF-SHA256, and PBKDF2-HMAC-SHA256.
 public protocol VaultCryptoProviding: Sendable {
     func seal(_ plaintext: Data, key: Data, associatedData: Data) throws -> Data
     func open(_ ciphertext: Data, key: Data, associatedData: Data) throws -> Data
     func deriveKey(rootKey: Data, salt: Data, info: Data) throws -> Data
+    func derivePasswordKey(password: String, salt: Data, iterations: Int) throws -> Data
     func randomBytes(count: Int) throws -> Data
 }
 
-/// Default `VaultCryptoProviding` using Apple `CryptoKit` on Darwin and OpenSSL `libcrypto` on Linux.
+/// Default `VaultCryptoProviding` using Apple `CryptoKit`/`CommonCrypto` on Darwin and OpenSSL on Linux.
 public struct PlatformVaultCrypto: VaultCryptoProviding {
+    public static let defaultPBKDF2Iterations: Int = 600_000
+    public static let minimumSaltBytes: Int = 16
+
     public init() {}
 
     public func seal(_ plaintext: Data, key: Data, associatedData: Data) throws -> Data {
@@ -186,6 +207,7 @@ public struct PlatformVaultCrypto: VaultCryptoProviding {
         #endif
     }
 
+    /// HKDF-SHA256 key expansion for high-entropy cryptographic root keys (NOT for passwords/PINs).
     public func deriveKey(rootKey: Data, salt: Data, info: Data) throws -> Data {
         #if canImport(CryptoKit)
         let derived = HKDF<SHA256>.deriveKey(
@@ -214,6 +236,66 @@ public struct PlatformVaultCrypto: VaultCryptoProviding {
             throw CoreSecurityError.encryptionFailed
         }
         return Data(out)
+        #else
+        throw CoreSecurityError.encryptionFailed
+        #endif
+    }
+
+    /// Salted PBKDF2-HMAC-SHA256 password-stretching KDF for human-chosen PINs and backup passwords.
+    public func derivePasswordKey(
+        password: String,
+        salt: Data,
+        iterations: Int = PlatformVaultCrypto.defaultPBKDF2Iterations
+    ) throws -> Data {
+        guard salt.count >= Self.minimumSaltBytes else { throw CoreSecurityError.invalidSaltLength }
+        guard iterations >= 10_000 else { throw CoreSecurityError.invalidIterationCount }
+
+        var derivedBytes = [UInt8](repeating: 0, count: 32)
+        var passwordBytes = Array(password.utf8)
+        let saltBytes = Array(salt)
+        defer { MemoryZeroizer.zeroize(&passwordBytes) }
+
+        #if canImport(CommonCrypto)
+        let status = passwordBytes.withUnsafeBytes { pwdPtr in
+            saltBytes.withUnsafeBytes { saltPtr in
+                CCKeyDerivationPBKDF(
+                    CCPBKDFAlgorithm(kCCPBKDF2),
+                    pwdPtr.baseAddress?.assumingMemoryBound(to: Int8.self),
+                    passwordBytes.count,
+                    saltPtr.baseAddress?.assumingMemoryBound(to: UInt8.self),
+                    saltBytes.count,
+                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+                    UInt32(iterations),
+                    &derivedBytes,
+                    derivedBytes.count
+                )
+            }
+        }
+        guard status == kCCSuccess else {
+            MemoryZeroizer.zeroize(&derivedBytes)
+            throw CoreSecurityError.encryptionFailed
+        }
+        return Data(derivedBytes)
+        #elseif canImport(COpenSSLLinux)
+        let result = passwordBytes.withUnsafeBytes { pwdPtr in
+            saltBytes.withUnsafeBytes { saltPtr in
+                PKCS5_PBKDF2_HMAC(
+                    pwdPtr.baseAddress?.assumingMemoryBound(to: CChar.self),
+                    Int32(passwordBytes.count),
+                    saltPtr.baseAddress?.assumingMemoryBound(to: UInt8.self),
+                    Int32(saltBytes.count),
+                    Int32(iterations),
+                    EVP_sha256(),
+                    Int32(derivedBytes.count),
+                    &derivedBytes
+                )
+            }
+        }
+        guard result == 1 else {
+            MemoryZeroizer.zeroize(&derivedBytes)
+            throw CoreSecurityError.encryptionFailed
+        }
+        return Data(derivedBytes)
         #else
         throw CoreSecurityError.encryptionFailed
         #endif

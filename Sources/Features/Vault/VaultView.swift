@@ -59,7 +59,7 @@ public struct VaultView: View {
                                 switch outcome {
                                 case .realVault(let grant), .decoyVault(let grant):
                                     activeGrant = grant
-                                case .denied:
+                                case .rateLimited, .denied:
                                     break
                                 }
                             }

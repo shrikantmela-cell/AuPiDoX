@@ -1,22 +1,26 @@
-# App Store Metadata — MiVaultNotes (iPhone & iPad)
+# App Store Metadata — AuPiDoX (iPhone & iPad)
 
-- **Title**: MiVaultNotes
+- **App Name**: **AuPiDoX**
+- **Tagline**: *Infinite Wisdom, Sealed in Gold*
 - **Subtitle**: Private Notes & Secret Vault
-- **Bundle ID**: `com.mivaultnotes.app` (replace with owner reverse-DNS before submission)
+- **Bundle ID**: `com.mivaultnotes.app` *(replace with owner's reverse-DNS e.g. `com.aupidox.app` before App Store Connect submission)*
 - **Primary Category**: Productivity
 - **Secondary Category**: Utilities
 - **Age Rating**: 4+
-- **Keywords**: notes,vault,private notes,encrypted,checklist,tasks,offline,ocr,voice notes,secure
+- **Keywords**: notes,vault,private notes,encrypted,checklist,tasks,offline,ocr,voice notes,aupidox
 
 ## StoreKit 2 Products
 | Reference Name | Product ID | Type | Price (USD) |
 |---|---|---|---|
-| MiVaultNotes Pro Monthly | `com.mivaultnotes.pro.monthly` | Auto-Renewable (P1M) | $2.99 |
-| MiVaultNotes Pro Annual | `com.mivaultnotes.pro.annual` | Auto-Renewable (P1Y, 7-day trial) | $24.99 |
-| MiVaultNotes Pro Lifetime | `com.mivaultnotes.pro.lifetime` | Non-Consumable | $49.99 |
+| AuPiDoX Pro Monthly | `com.mivaultnotes.pro.monthly` | Auto-Renewable (P1M) | $2.99 |
+| AuPiDoX Pro Annual | `com.mivaultnotes.pro.annual` | Auto-Renewable (P1Y, 7-day trial) | $24.99 |
+| AuPiDoX Pro Lifetime | `com.mivaultnotes.pro.lifetime` | Non-Consumable | $49.99 |
 
-## App Review Notes
-- No account login is required.
-- Pull down on the Home screen list (or open Secret Vault) and configure/enter a PIN to test Vault unlock, RAM-only Vault Search, and instant lock purge.
-- Main Search strictly returns unlocked notes only, even while the Secret Vault is unlocked.
-- Use `Sources/Resources/StoreKitConfig.storekit` in Xcode to verify Pro Monthly/Annual/Lifetime purchase and Restore Purchases flows.
+## Security Highlights
+- **AES-256-GCM** encryption via Apple `CryptoKit` with per-note AAD binding.
+- **Salted PBKDF2-HMAC-SHA256** (`600,000` iterations, random 32-byte per-vault & per-backup salts) for PINs and `.vaultbackup` archives (`APDXBKP1` header).
+- **Exponential failed-PIN backoff** (`5s → 15s → 30s → 60s → 300s`).
+- **`memset_s`** zeroization on Darwin/iOS + `OPENSSL_cleanse` on Linux.
+- **Real `LAContext` Face ID/Touch ID** + **`SecItem*` Keychain** (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).
+- **Dual-Boundary Search isolation** — Main Search never leaks Vault data.
+- **StoreKit 2 `Transaction.updates` listener** keeping entitlements in sync automatically.

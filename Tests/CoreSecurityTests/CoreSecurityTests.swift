@@ -22,6 +22,12 @@ private final class MockPasteboard: PasteboardWriting, @unchecked Sendable {
     }
 }
 
+private final class MutableClock: @unchecked Sendable {
+    var current = Date(timeIntervalSince1970: 1_750_000_000)
+    func now() -> Date { current }
+    func advance(by seconds: TimeInterval) { current = current.addingTimeInterval(seconds) }
+}
+
 final class CoreSecurityTests: XCTestCase {
     func testAESGCMRoundTripAndTamperRejection() throws {
         let crypto = PlatformVaultCrypto()
@@ -43,8 +49,27 @@ final class CoreSecurityTests: XCTestCase {
         XCTAssertThrowsError(try crypto.open(sealed, key: key, associatedData: Data("note-2|vault".utf8)))
     }
 
+    func testPBKDF2PasswordKeyDerivationIsSaltedAndDeterministic() throws {
+        let crypto = PlatformVaultCrypto()
+        let saltOne = try crypto.randomBytes(count: 32)
+        let saltTwo = try crypto.randomBytes(count: 32)
+
+        let first = try crypto.derivePasswordKey(password: "AuPiDoX-Gold-2026", salt: saltOne, iterations: 10_000)
+        let repeatSame = try crypto.derivePasswordKey(password: "AuPiDoX-Gold-2026", salt: saltOne, iterations: 10_000)
+        let differentSalt = try crypto.derivePasswordKey(password: "AuPiDoX-Gold-2026", salt: saltTwo, iterations: 10_000)
+
+        XCTAssertEqual(first.count, 32)
+        XCTAssertEqual(first, repeatSame)
+        XCTAssertNotEqual(first, differentSalt)
+        XCTAssertThrowsError(try crypto.derivePasswordKey(password: "x", salt: Data([1, 2, 3]), iterations: 10_000))
+        XCTAssertThrowsError(try crypto.derivePasswordKey(password: "x", salt: saltOne, iterations: 100))
+    }
+
     func testDuressPINRoutesToDecoyVault() async throws {
-        let session = VaultSessionManager(biometrics: MockBiometrics(available: true, succeeds: true))
+        let session = VaultSessionManager(
+            biometrics: MockBiometrics(available: true, succeeds: true),
+            pinIterations: 10_000
+        )
         try await session.configurePINs(realPIN: "2468", decoyPIN: "1357")
 
         let realOutcome = try await session.unlockWithPIN("2468")
@@ -62,6 +87,51 @@ final class CoreSecurityTests: XCTestCase {
 
         let denied = try await session.unlockWithPIN("0000")
         XCTAssertEqual(denied, .denied)
+    }
+
+    func testFailedPINRateLimitingAndExponentialBackoff() async throws {
+        let clock = MutableClock()
+        let session = VaultSessionManager(
+            biometrics: MockBiometrics(available: true, succeeds: true),
+            pinIterations: 10_000,
+            now: { clock.now() }
+        )
+        try await session.configurePINs(realPIN: "9876")
+
+        XCTAssertEqual(try await session.unlockWithPIN("0000"), .denied)
+        XCTAssertEqual(try await session.unlockWithPIN("1111"), .denied)
+        let third = try await session.unlockWithPIN("2222")
+        XCTAssertEqual(third, .rateLimited(retryAfter: 5))
+
+        // Even the correct PIN is blocked during cooldown.
+        if case .rateLimited(let retry) = try await session.unlockWithPIN("9876") {
+            XCTAssertGreaterThan(retry, 0)
+        } else {
+            XCTFail("Expected rateLimited during cooldown")
+        }
+
+        // Advance past 5s cooldown; another failure escalates backoff to 15s.
+        clock.advance(by: 6)
+        XCTAssertEqual(try await session.unlockWithPIN("3333"), .rateLimited(retryAfter: 15))
+
+        // Advance past 15s; correct PIN succeeds and resets failure counter.
+        clock.advance(by: 16)
+        if case .realVault = try await session.unlockWithPIN("9876") {
+            let attempts = await session.currentFailedAttempts
+            XCTAssertEqual(attempts, 0)
+        } else {
+            XCTFail("Expected realVault unlock after cooldown expired")
+        }
+    }
+
+    func testRandomPerVaultSaltIsUnique() async {
+        let first = VaultSessionManager(biometrics: MockBiometrics(available: false, succeeds: false))
+        let second = VaultSessionManager(biometrics: MockBiometrics(available: false, succeeds: false))
+        let saltOne = await first.currentSalt
+        let saltTwo = await second.currentSalt
+        XCTAssertEqual(saltOne.count, 32)
+        XCTAssertEqual(saltTwo.count, 32)
+        XCTAssertNotEqual(saltOne, saltTwo)
     }
 
     func testClipboardGuardWipesOnlyWhenUnchanged() async {

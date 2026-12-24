@@ -1,4 +1,10 @@
 import Foundation
+#if canImport(LocalAuthentication)
+import LocalAuthentication
+#endif
+#if canImport(Security)
+import Security
+#endif
 
 /// Abstraction over Keychain storage (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly` on iOS).
 public protocol KeychainStoring: Sendable {
@@ -18,6 +24,111 @@ public protocol PasteboardWriting: Sendable {
     var changeCount: Int { get }
     func setString(_ value: String)
     func clear()
+}
+
+/// Real Apple `LocalAuthentication` biometric authenticator (`Face ID` / `Touch ID`).
+public struct LocalAuthenticationBiometrics: BiometricAuthenticating {
+    public init() {}
+
+    public func canEvaluateBiometrics() -> Bool {
+        #if canImport(LocalAuthentication)
+        let context = LAContext()
+        var error: NSError?
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        #else
+        return false
+        #endif
+    }
+
+    public func evaluate(reason: String) async throws -> Bool {
+        #if canImport(LocalAuthentication)
+        let context = LAContext()
+        context.localizedCancelTitle = "Use Vault PIN"
+        return try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason)
+        #else
+        throw CoreSecurityError.biometricsUnavailable
+        #endif
+    }
+}
+
+/// Real Apple Keychain store using `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`.
+public struct SecurityKeychainStore: KeychainStoring {
+    private let service: String
+
+    public init(service: String = "com.aupidox.app.vault") {
+        self.service = service
+    }
+
+    public func saveRootKey(_ key: Data, account: String, requireBiometry: Bool) throws {
+        #if canImport(Security)
+        try deleteRootKey(account: account)
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecValueData as String: key
+        ]
+        if requireBiometry {
+            var error: Unmanaged<CFError>?
+            guard let access = SecAccessControlCreateWithFlags(
+                nil,
+                kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+                .biometryCurrentSet,
+                &error
+            ) else {
+                throw CoreSecurityError.keychainFailure(errSecParam)
+            }
+            query[kSecAttrAccessControl as String] = access
+        } else {
+            query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        }
+        let status = SecItemAdd(query as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw CoreSecurityError.keychainFailure(status)
+        }
+        #else
+        throw CoreSecurityError.keychainFailure(-1)
+        #endif
+    }
+
+    public func loadRootKey(account: String) throws -> Data? {
+        #if canImport(Security)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
+            return nil
+        }
+        guard status == errSecSuccess else {
+            throw CoreSecurityError.keychainFailure(status)
+        }
+        return result as? Data
+        #else
+        throw CoreSecurityError.keychainFailure(-1)
+        #endif
+    }
+
+    public func deleteRootKey(account: String) throws {
+        #if canImport(Security)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw CoreSecurityError.keychainFailure(status)
+        }
+        #else
+        throw CoreSecurityError.keychainFailure(-1)
+        #endif
+    }
 }
 
 /// In-memory Keychain test double / fallback for non-Darwin environments.
@@ -69,28 +180,45 @@ public actor InMemoryKeychainStore: KeychainStoring {
     }
 }
 
-/// Coordinates Vault unlock/lock lifecycle, Duress/Decoy PIN routing, and auto-lock timeout.
+/// Coordinates Vault unlock/lock lifecycle, salted PBKDF2 PIN auth, Duress/Decoy PIN routing,
+/// exponential failed-PIN backoff, and configurable auto-lock timeout.
 public actor VaultSessionManager {
+    public static let defaultMaxFreeAttempts: Int = 3
+    private static let backoffSchedule: [TimeInterval] = [5, 15, 30, 60, 300]
+
     private let biometrics: any BiometricAuthenticating
     private let now: @Sendable () -> Date
-    private var realPINHash: Data?
-    private var decoyPINHash: Data?
     private let crypto: any VaultCryptoProviding
     private let pinSalt: Data
+    private let pinIterations: Int
+    private var realPINHash: Data?
+    private var decoyPINHash: Data?
     private var activeGrant: VaultAccessGrant?
     private var lastActivityAt: Date?
     private var autoLockInterval: VaultAutoLockInterval = .oneMinute
+    private var failedAttempts: Int = 0
+    private var lockoutUntil: Date?
 
     public init(
         biometrics: any BiometricAuthenticating,
         crypto: any VaultCryptoProviding = PlatformVaultCrypto(),
-        pinSalt: Data = Data("mivaultnotes.pin.salt.v1".utf8),
+        pinSalt: Data? = nil,
+        pinIterations: Int = PlatformVaultCrypto.defaultPBKDF2Iterations,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.biometrics = biometrics
         self.crypto = crypto
-        self.pinSalt = pinSalt
+        if let pinSalt, pinSalt.count >= PlatformVaultCrypto.minimumSaltBytes {
+            self.pinSalt = pinSalt
+        } else {
+            self.pinSalt = (try? crypto.randomBytes(count: 32)) ?? Data(repeating: 0xA7, count: 32)
+        }
+        self.pinIterations = max(pinIterations, 10_000)
         self.now = now
+    }
+
+    public var currentSalt: Data {
+        pinSalt
     }
 
     public var currentGrant: VaultAccessGrant? {
@@ -101,21 +229,27 @@ public actor VaultSessionManager {
         activeGrant != nil
     }
 
+    public var currentFailedAttempts: Int {
+        failedAttempts
+    }
+
     public func configurePINs(realPIN: String, decoyPIN: String? = nil) throws {
-        self.realPINHash = try crypto.deriveKey(
-            rootKey: Data(realPIN.utf8),
+        self.realPINHash = try crypto.derivePasswordKey(
+            password: "real|\(realPIN)",
             salt: pinSalt,
-            info: Data("real-pin".utf8)
+            iterations: pinIterations
         )
         if let decoyPIN, !decoyPIN.isEmpty, decoyPIN != realPIN {
-            self.decoyPINHash = try crypto.deriveKey(
-                rootKey: Data(decoyPIN.utf8),
+            self.decoyPINHash = try crypto.derivePasswordKey(
+                password: "decoy|\(decoyPIN)",
                 salt: pinSalt,
-                info: Data("decoy-pin".utf8)
+                iterations: pinIterations
             )
         } else {
             self.decoyPINHash = nil
         }
+        failedAttempts = 0
+        lockoutUntil = nil
     }
 
     public func setAutoLockInterval(_ interval: VaultAutoLockInterval) {
@@ -139,7 +273,7 @@ public actor VaultSessionManager {
         return false
     }
 
-    public func unlockWithBiometrics(reason: String = "Unlock Secret Vault") async throws -> VaultAccessGrant {
+    public func unlockWithBiometrics(reason: String = "Unlock AuPiDoX Secret Vault") async throws -> VaultAccessGrant {
         guard biometrics.canEvaluateBiometrics() else {
             throw CoreSecurityError.biometricsUnavailable
         }
@@ -147,6 +281,7 @@ public actor VaultSessionManager {
         guard authenticated else {
             throw CoreSecurityError.authenticationFailed
         }
+        resetBackoff()
         let grant = VaultAccessGrant(isDecoy: false, issuedAt: now())
         activeGrant = grant
         lastActivityAt = grant.issuedAt
@@ -154,29 +289,39 @@ public actor VaultSessionManager {
     }
 
     public func unlockWithPIN(_ pin: String) throws -> VaultAuthOutcome {
-        let candidate = try crypto.deriveKey(
-            rootKey: Data(pin.utf8),
+        let currentTime = now()
+        if let lockoutUntil, currentTime < lockoutUntil {
+            let remaining = lockoutUntil.timeIntervalSince(currentTime)
+            return .rateLimited(retryAfter: max(remaining, 0))
+        }
+
+        let realCandidate = try crypto.derivePasswordKey(
+            password: "real|\(pin)",
             salt: pinSalt,
-            info: Data("real-pin".utf8)
+            iterations: pinIterations
         )
-        if let realPINHash, constantTimeEquals(candidate, realPINHash) {
-            let grant = VaultAccessGrant(isDecoy: false, issuedAt: now())
+        if let realPINHash, constantTimeEquals(realCandidate, realPINHash) {
+            resetBackoff()
+            let grant = VaultAccessGrant(isDecoy: false, issuedAt: currentTime)
             activeGrant = grant
             lastActivityAt = grant.issuedAt
             return .realVault(grant)
         }
-        let decoyCandidate = try crypto.deriveKey(
-            rootKey: Data(pin.utf8),
+
+        let decoyCandidate = try crypto.derivePasswordKey(
+            password: "decoy|\(pin)",
             salt: pinSalt,
-            info: Data("decoy-pin".utf8)
+            iterations: pinIterations
         )
         if let decoyPINHash, constantTimeEquals(decoyCandidate, decoyPINHash) {
-            let grant = VaultAccessGrant(isDecoy: true, issuedAt: now())
+            resetBackoff()
+            let grant = VaultAccessGrant(isDecoy: true, issuedAt: currentTime)
             activeGrant = grant
             lastActivityAt = grant.issuedAt
             return .decoyVault(grant)
         }
-        return .denied
+
+        return recordFailedPINAttempt(at: currentTime)
     }
 
     public func validate(_ grant: VaultAccessGrant?) -> Bool {
@@ -187,6 +332,25 @@ public actor VaultSessionManager {
     public func lock() {
         activeGrant = nil
         lastActivityAt = nil
+    }
+
+    private func recordFailedPINAttempt(at currentTime: Date) -> VaultAuthOutcome {
+        failedAttempts += 1
+        if failedAttempts >= Self.defaultMaxFreeAttempts {
+            let scheduleIndex = min(
+                failedAttempts - Self.defaultMaxFreeAttempts,
+                Self.backoffSchedule.count - 1
+            )
+            let delay = Self.backoffSchedule[scheduleIndex]
+            lockoutUntil = currentTime.addingTimeInterval(delay)
+            return .rateLimited(retryAfter: delay)
+        }
+        return .denied
+    }
+
+    private func resetBackoff() {
+        failedAttempts = 0
+        lockoutUntil = nil
     }
 
     private func constantTimeEquals(_ lhs: Data, _ rhs: Data) -> Bool {

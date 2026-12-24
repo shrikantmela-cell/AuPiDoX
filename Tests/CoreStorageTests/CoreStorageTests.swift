@@ -46,14 +46,22 @@ final class CoreStorageTests: XCTestCase {
     }
 
     func testEncryptedBackupRoundTripAndWidgetSnapshotIsolation() async throws {
-        let archive = EncryptedBackupArchive()
+        let archive = EncryptedBackupArchive(iterations: 10_000)
         let mainNote = Note(title: "Public", body: "Groceries", boundary: .main)
         let vaultNote = Note(title: "Vault Secret", body: "Keys", boundary: .vault)
 
         let data = try archive.export(notes: [mainNote, vaultNote], password: "backup-password")
+        let dataTwo = try archive.export(notes: [mainNote, vaultNote], password: "backup-password")
+        XCTAssertNotEqual(data, dataTwo)
+        XCTAssertEqual(data.prefix(8), EncryptedBackupArchive.magic)
+
         let restored = try archive.import(archive: data, password: "backup-password")
         XCTAssertEqual(restored.count, 2)
         XCTAssertThrowsError(try archive.import(archive: data, password: "wrong-password"))
+
+        var tamperedHeader = data
+        tamperedHeader[14] ^= 0xFF
+        XCTAssertThrowsError(try archive.import(archive: tamperedHeader, password: "backup-password"))
 
         let snapshotStore = WidgetSnapshotStore()
         let snapshot = await snapshotStore.buildSnapshot(from: [mainNote, vaultNote], tasks: [QuickTask(title: "Pay bill")])
