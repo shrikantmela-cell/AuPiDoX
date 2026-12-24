@@ -229,6 +229,14 @@ public actor VaultSessionManager {
         activeGrant != nil
     }
 
+    public var hasConfiguredPINs: Bool {
+        realPINHash != nil
+    }
+
+    public var canUseBiometrics: Bool {
+        biometrics.canEvaluateBiometrics()
+    }
+
     public var currentFailedAttempts: Int {
         failedAttempts
     }

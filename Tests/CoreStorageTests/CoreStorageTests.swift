@@ -68,4 +68,50 @@ final class CoreStorageTests: XCTestCase {
         XCTAssertEqual(snapshot.recentTitles, ["Public"])
         XCTAssertEqual(snapshot.openTaskCount, 1)
     }
+
+    func testMainAndVaultDatabasesPersistToDiskWithoutPlaintextVaultLeak() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("aupidox-persist-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let mainURL = tempDir.appendingPathComponent("main.json")
+        let vaultURL = tempDir.appendingPathComponent("vault.json")
+        let widgetURL = tempDir.appendingPathComponent("widget_snapshot.json")
+
+        let crypto = PlatformVaultCrypto()
+        let rootKey = try crypto.randomBytes(count: 32)
+        let session = VaultSessionManager(biometrics: AlwaysTrueBiometrics())
+        let grant = try await session.unlockWithBiometrics()
+
+        let mainWriter = MainDatabase(storageURL: mainURL)
+        let vaultWriter = VaultDatabase(crypto: crypto, sessionManager: session, rootKey: rootKey, storageURL: vaultURL)
+        let publicNote = Note(title: "Travel Plan", body: "Kyoto autumn", tags: ["personal"], boundary: .main)
+        let secretNote = Note(title: "Seed Phrase", body: "aurora-golden-cipher-8821", boundary: .vault)
+        try await mainWriter.saveNote(publicNote)
+        try await mainWriter.saveTask(QuickTask(title: "Pack charger"))
+        try await vaultWriter.saveEncryptedNote(secretNote, grant: grant)
+
+        let rawVaultBytes = try Data(contentsOf: vaultURL)
+        XCTAssertNil(rawVaultBytes.range(of: Data("Seed Phrase".utf8)))
+        XCTAssertNil(rawVaultBytes.range(of: Data("aurora-golden-cipher-8821".utf8)))
+
+        // Re-instantiate both databases from disk to verify persistence across relaunch.
+        let mainReader = MainDatabase(storageURL: mainURL)
+        let loadedNotes = try await mainReader.fetchAllNotes(includeDeleted: false)
+        let loadedTasks = try await mainReader.fetchTasks()
+        XCTAssertEqual(loadedNotes.first?.title, "Travel Plan")
+        XCTAssertEqual(loadedTasks.first?.title, "Pack charger")
+
+        let vaultReader = VaultDatabase(crypto: crypto, sessionManager: session, rootKey: rootKey, storageURL: vaultURL)
+        let decrypted = try await vaultReader.fetchDecryptedNotes(grant: grant)
+        XCTAssertEqual(decrypted.first?.title, "Seed Phrase")
+        XCTAssertEqual(decrypted.first?.body, "aurora-golden-cipher-8821")
+
+        // Verify widget snapshot writer strictly omits .vault notes.
+        let widgetStore = WidgetSnapshotStore()
+        try await widgetStore.writeSnapshot(from: [publicNote, secretNote], tasks: loadedTasks, to: widgetURL)
+        let snapshotData = try Data(contentsOf: widgetURL)
+        let decoded = try JSONDecoder().decode(WidgetSnapshot.self, from: snapshotData)
+        XCTAssertEqual(decoded.recentTitles, ["Travel Plan"])
+        XCTAssertEqual(decoded.openTaskCount, 1)
+    }
 }

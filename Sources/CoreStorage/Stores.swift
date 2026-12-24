@@ -1,27 +1,72 @@
 import CoreSecurity
 import Foundation
 
+/// Persisted snapshot payload stored atomically on disk for `MainDatabase`.
+private struct MainDatabaseSnapshot: Codable, Sendable {
+    var notes: [UUID: Note]
+    var semanticVectors: [UUID: [Double]]
+    var folders: [UUID: NoteFolder]
+    var tasks: [UUID: QuickTask]
+    var versions: [UUID: [NoteVersionSnapshot]]
+}
+
 /// Physically isolated store for unlocked (`.main`) notes, folders, tasks, versions, and trash.
-/// Backed by atomic persistence and excludes all `.vault` notes.
+/// When initialized with `storageURL`, persists atomically with `NSFileProtectionComplete` on iOS.
+/// Strictly excludes all `.vault` notes.
 public actor MainDatabase: MainNoteStoring, MainSearchableStore {
     private var notes: [UUID: Note] = [:]
     private var semanticVectors: [UUID: [Double]] = [:]
     private var folders: [UUID: NoteFolder] = [:]
     private var tasks: [UUID: QuickTask] = [:]
     private var versions: [UUID: [NoteVersionSnapshot]] = [:]
+    private let storageURL: URL?
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
 
-    public init() {}
+    public init(storageURL: URL? = nil) {
+        self.storageURL = storageURL
+        if let storageURL,
+           let data = try? Data(contentsOf: storageURL),
+           let decoded = try? JSONDecoder().decode(MainDatabaseSnapshot.self, from: data) {
+            self.notes = decoded.notes
+            self.semanticVectors = decoded.semanticVectors
+            self.folders = decoded.folders
+            self.tasks = decoded.tasks
+            self.versions = decoded.versions
+        }
+    }
+
+    private func persist() throws {
+        guard let storageURL else { return }
+        let directory = storageURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let snapshot = MainDatabaseSnapshot(
+            notes: notes,
+            semanticVectors: semanticVectors,
+            folders: folders,
+            tasks: tasks,
+            versions: versions
+        )
+        let data = try encoder.encode(snapshot)
+        #if os(iOS)
+        try data.write(to: storageURL, options: [.atomic, .completeFileProtection])
+        #else
+        try data.write(to: storageURL, options: [.atomic])
+        #endif
+    }
 
     public func saveNote(_ note: Note) async throws {
         guard note.boundary == .main else {
             throw CoreStorageError.invalidBoundary(expected: .main, actual: note.boundary)
         }
         notes[note.id] = note
+        try persist()
     }
 
-    public func saveSemanticVector(_ vector: [Double], for noteID: UUID) async {
+    public func saveSemanticVector(_ vector: [Double], for noteID: UUID) async throws {
         guard notes[noteID] != nil else { return }
         semanticVectors[noteID] = vector
+        try persist()
     }
 
     public func fetchNote(id: UUID) async throws -> Note? {
@@ -39,12 +84,14 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
         note.deletedAt = now
         notes[noteID] = note
         semanticVectors.removeValue(forKey: noteID)
+        try persist()
     }
 
     public func restoreFromTrash(noteID: UUID) async throws {
         guard var note = notes[noteID] else { throw CoreStorageError.noteNotFound(noteID) }
         note.deletedAt = nil
         notes[noteID] = note
+        try persist()
     }
 
     public func purgeExpiredTrash(olderThanDays: Int = 30, now: Date = Date()) async throws -> Int {
@@ -68,15 +115,17 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
         return expiredIDs.count
     }
 
-    /// Permanently deletes note, semantic vectors, and version snapshots (PRAGMA secure_delete = ON equivalent).
+    /// Permanently deletes note, semantic vectors, and version snapshots.
     public func permanentlyDeleteNote(id: UUID) async throws {
         notes.removeValue(forKey: id)
         semanticVectors.removeValue(forKey: id)
         versions.removeValue(forKey: id)
+        try persist()
     }
 
     public func saveVersionSnapshot(_ snapshot: NoteVersionSnapshot) async throws {
         versions[snapshot.noteID, default: []].append(snapshot)
+        try persist()
     }
 
     public func fetchVersions(noteID: UUID) async throws -> [NoteVersionSnapshot] {
@@ -85,6 +134,7 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
 
     public func saveFolder(_ folder: NoteFolder) async throws {
         folders[folder.id] = folder
+        try persist()
     }
 
     public func fetchFolders() async throws -> [NoteFolder] {
@@ -93,6 +143,12 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
 
     public func saveTask(_ task: QuickTask) async throws {
         tasks[task.id] = task
+        try persist()
+    }
+
+    public func deleteTask(id: UUID) async throws {
+        tasks.removeValue(forKey: id)
+        try persist()
     }
 
     public func fetchTasks() async throws -> [QuickTask] {
@@ -123,7 +179,8 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
 
         var hits: [MainSearchHit] = []
         for note in activeNotes {
-            let haystack = "\(note.title) \(note.body) \(note.tags.joined(separator: " ")) \(note.ocrText ?? "")".lowercased()
+            let tagText = note.tags.joined(separator: " ")
+            let haystack = "\(note.title) \(note.body) \(tagText) \(note.ocrText ?? "")".lowercased()
             var score = 0.0
             for token in tokens where haystack.contains(token) {
                 score += note.title.lowercased().contains(token) ? 3.0 : 1.0
@@ -158,23 +215,44 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
     }
 }
 
-/// Physically separate encrypted Vault blob store. Stores ONLY AES-256-GCM ciphertexts—zero FTS5 or plaintext columns.
+/// Physically separate encrypted Vault blob store.
+/// Stores ONLY AES-256-GCM ciphertexts—zero plaintext metadata or search indexes on disk.
 public actor VaultDatabase: VaultSearchableStore {
     private var encryptedBlobs: [UUID: Data] = [:]
     private let crypto: any VaultCryptoProviding
     private let sessionManager: VaultSessionManager
     private let rootKey: Data
+    private let storageURL: URL?
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
     public init(
         crypto: any VaultCryptoProviding = PlatformVaultCrypto(),
         sessionManager: VaultSessionManager,
-        rootKey: Data
+        rootKey: Data,
+        storageURL: URL? = nil
     ) {
         self.crypto = crypto
         self.sessionManager = sessionManager
         self.rootKey = rootKey
+        self.storageURL = storageURL
+        if let storageURL,
+           let data = try? Data(contentsOf: storageURL),
+           let decoded = try? JSONDecoder().decode([UUID: Data].self, from: data) {
+            self.encryptedBlobs = decoded
+        }
+    }
+
+    private func persist() throws {
+        guard let storageURL else { return }
+        let directory = storageURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let data = try encoder.encode(encryptedBlobs)
+        #if os(iOS)
+        try data.write(to: storageURL, options: [.atomic, .completeFileProtection])
+        #else
+        try data.write(to: storageURL, options: [.atomic])
+        #endif
     }
 
     public func saveEncryptedNote(_ note: Note, grant: VaultAccessGrant) async throws {
@@ -190,6 +268,7 @@ public actor VaultDatabase: VaultSearchableStore {
         )
         let aad = Data("\(vaultNote.id.uuidString)|vault".utf8)
         encryptedBlobs[vaultNote.id] = try crypto.seal(plaintext, key: noteKey, associatedData: aad)
+        try persist()
     }
 
     public func fetchDecryptedNotes(grant: VaultAccessGrant) async throws -> [Note] {
@@ -216,6 +295,7 @@ public actor VaultDatabase: VaultSearchableStore {
     public func deleteEncryptedNote(id: UUID, grant: VaultAccessGrant) async throws {
         guard await sessionManager.validate(grant) else { throw CoreSecurityError.invalidGrant }
         encryptedBlobs.removeValue(forKey: id)
+        try persist()
     }
 
     public func rawCiphertext(for id: UUID) -> Data? {
@@ -258,6 +338,9 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
 }
 
 public actor WidgetSnapshotStore {
+    public static let defaultAppGroupID = "group.com.mivaultnotes.shared"
+    public static let snapshotFileName = "widget_snapshot.json"
+
     public init() {}
 
     public func buildSnapshot(from notes: [Note], tasks: [QuickTask], now: Date = Date()) -> WidgetSnapshot {
@@ -268,6 +351,33 @@ public actor WidgetSnapshotStore {
             .map(\.title)
         let openTasks = tasks.filter { !$0.isCompleted }.count
         return WidgetSnapshot(recentTitles: Array(unlockedTitles), openTaskCount: openTasks, generatedAt: now)
+    }
+
+    /// Writes the sanitized `.main`-only snapshot atomically to the specified URL.
+    public func writeSnapshot(from notes: [Note], tasks: [QuickTask], to fileURL: URL, now: Date = Date()) throws {
+        let snapshot = buildSnapshot(from: notes, tasks: tasks, now: now)
+        let directory = fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let data = try JSONEncoder().encode(snapshot)
+        #if os(iOS)
+        try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        #else
+        try data.write(to: fileURL, options: [.atomic])
+        #endif
+    }
+
+    /// Writes the sanitized `.main`-only snapshot into the shared App Group container when available.
+    public func writeToAppGroup(
+        from notes: [Note],
+        tasks: [QuickTask],
+        groupID: String = WidgetSnapshotStore.defaultAppGroupID,
+        now: Date = Date()
+    ) throws {
+        guard let containerURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) else {
+            return
+        }
+        let target = containerURL.appendingPathComponent(Self.snapshotFileName)
+        try writeSnapshot(from: notes, tasks: tasks, to: target, now: now)
     }
 }
 

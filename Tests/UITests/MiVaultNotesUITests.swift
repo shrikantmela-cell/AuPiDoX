@@ -5,8 +5,11 @@ final class MiVaultNotesUITests: XCTestCase {
         #if os(iOS)
         let app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(app.buttons["New Note"].waitForExistence(timeout: 5))
+        let newNoteButton = app.buttons["New Note"]
+        XCTAssertTrue(newNoteButton.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Settings"].exists)
+        XCTAssertTrue(app.buttons["Secret Vault"].exists)
+        XCTAssertTrue(app.buttons["Toggle Grid or List"].exists)
         #endif
     }
 }

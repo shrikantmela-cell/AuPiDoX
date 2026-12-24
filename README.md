@@ -71,10 +71,9 @@
 - **StoreKit 2 Integration (`StoreKitManager`):** Dynamic localized pricing (`Product.displayPrice`), Monthly (`$2.99`), Annual (`$24.99` w/ 7-day free trial), Lifetime (`$49.99`), Restore Purchases, and background `Transaction.updates` listener launched at app startup.
 - **App Store Compliance:** `PrivacyInfo.xcprivacy` (`NSPrivacyTracking = false`, empty `NSPrivacyCollectedDataTypes`, `CA92.1`/`C617.1`/`E174.1`), `Info.plist` with all 5 purpose strings, `ITSAppUsesNonExemptEncryption = false`, and `AppStoreSubmission/` documentation.
 
-### Planned / Next-Phase Roadmap
-- On-disk **SQLite3 (`FTS5`)** + `NSFileProtectionComplete` backing for `MainDatabase` and `VaultDatabase` (currently in-memory actor stores in this MVP).
-- Zero-knowledge **CloudKit E2EE multi-device sync** for AuPiDoX Pro.
-- Full custom SwiftUI spring/haptic transitions and interactive gesture choreography.
+### Accurate Scope & Next-Phase Roadmap
+- **Implemented & Wired Now:** Durable atomic on-disk persistence (`NSFileProtectionComplete`) for notes, tasks, and encrypted Vault blobs; working folder pills, `Notes | Tasks` switch, Grid/List toggle, Editor save/delete/pin, Vault first-time PIN setup + Decoy PIN + encrypted note CRUD + RAM-only search, and App Group `widget_snapshot.json` sync.
+- **Not Yet Implemented (Next Phase):** Low-level SQLite3 `FTS5` C-API engine, zero-knowledge **CloudKit E2EE multi-device sync**, live microphone/camera OCR capture sheets, and external BYOK network transport.
 - **iOS 27** CI verification matrix once Xcode 27 runners are available on GitHub Actions.
 
 ---
