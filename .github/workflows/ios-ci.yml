@@ -45,10 +45,11 @@ jobs:
           bash scripts/check_isolation.sh
           bash scripts/validate_compliance.sh
 
-      - name: Lint PrivacyInfo.xcprivacy & Info.plist
+      - name: Lint PrivacyInfo.xcprivacy & Info.plists
         run: |
           plutil -lint Sources/Resources/PrivacyInfo.xcprivacy
           plutil -lint Sources/Resources/Info.plist
+          plutil -lint Sources/Resources/Widgets-Info.plist
 
       - name: Install XcodeGen & SwiftLint
         run: brew install xcodegen swiftlint

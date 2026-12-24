@@ -119,6 +119,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mivaultnotes.app.widgets
+        INFOPLIST_FILE: Sources/Resources/Widgets-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/Widgets.entitlements
     # Strictly ZERO Core* dependencies — reads App Group widget_snapshot.json only.
     dependencies:
@@ -133,6 +135,7 @@ targets:
       - path: Sources/Resources
         excludes:
           - "**/*.entitlements"
+          - "Widgets-Info.plist"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mivaultnotes.app
