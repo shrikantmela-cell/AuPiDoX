@@ -12,9 +12,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  compliance-and-isolation:
+    name: Isolation & Compliance (Ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run isolation & compliance scripts
+        run: |
+          bash scripts/check_isolation.sh
+          bash scripts/validate_compliance.sh
+
   ios-build-and-test:
-    name: Build, Test & Compliance (macOS-15)
-    runs-on: macos-15
+    name: Build, Test & Compliance (macOS-14)
+    runs-on: macos-14
     timeout-minutes: 40
 
     steps:
