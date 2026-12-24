@@ -1,0 +1,66 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "home.search.placeholder" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ابحث في الملاحظات..." } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Notizen durchsuchen..." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Search notes..." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Buscar notas..." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rechercher des notes..." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "नोट्स खोजें..." } }
+      }
+    },
+    "home.segment.notes" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ملاحظات" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Notizen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Notes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Notas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Notes" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "नोट्स" } }
+      }
+    },
+    "home.segment.tasks" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "المهام" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aufgaben" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tasks" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tareas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tâches" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "कार्य" } }
+      }
+    },
+    "vault.title" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الخزنة السرية" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Geheimer Tresor" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Secret Vault" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Bóveda secreta" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Coffre secret" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सीक्रेट वॉल्ट" } }
+      }
+    },
+    "vault.search.placeholder" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "ابحث في الخزنة..." } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Tresor durchsuchen..." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Search Secret Vault..." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Buscar en la bóveda..." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rechercher dans le coffre..." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "वॉल्ट में खोजें..." } }
+      }
+    },
+    "paywall.restore" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "استعادة المشتريات" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Käufe wiederherstellen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore Purchases" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Restaurar compras" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Restaurer les achats" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "खरीदारी पुनर्स्थापित करें" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -1,0 +1,39 @@
+included:
+  - Sources
+  - Tests
+excluded:
+  - .build
+  - Sources/CSQLiteLinux
+  - Sources/COpenSSLLinux
+  - E2ESuite
+
+opt_in_rules:
+  - empty_count
+  - explicit_init
+  - sorted_imports
+
+line_length:
+  warning: 130
+  error: 180
+
+custom_rules:
+  no_print_in_sources:
+    name: "No print() in production sources"
+    regex: '\bprint\('
+    included: "Sources/.*\\.swift"
+    severity: warning
+  no_vault_in_main_search:
+    name: "MainSearchService must never reference VaultStore or VaultAccessGrant"
+    regex: '(VaultStore|VaultAccessGrant|vault_store\.sqlite)'
+    included: "Sources/CoreSearch/MainSearchService\\.swift"
+    severity: error
+  no_core_imports_in_widgets:
+    name: "Widgets must never import Core* modules"
+    regex: 'import\s+Core(Security|Storage|Search|AI|Monetization)'
+    included: "Sources/Widgets/.*\\.swift"
+    severity: error
+  no_third_party_tracking:
+    name: "Zero tracking or analytics SDK imports"
+    regex: 'import\s+(Firebase|Mixpanel|Amplitude|Segment|Facebook|Adjust|AppsFlyer|AppTrackingTransparency)'
+    included: "Sources/.*\\.swift"
+    severity: error

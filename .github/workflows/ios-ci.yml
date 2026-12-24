@@ -1,0 +1,55 @@
+name: iOS CI
+
+on:
+  push:
+    branches: ["main", "develop"]
+  pull_request:
+    branches: ["main", "develop"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-build-and-test:
+    name: Build, Test & Compliance (macOS-15)
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Run isolation & compliance scripts
+        run: |
+          bash scripts/check_isolation.sh
+          bash scripts/validate_compliance.sh
+
+      - name: Lint PrivacyInfo.xcprivacy & Info.plist
+        run: |
+          plutil -lint Sources/Resources/PrivacyInfo.xcprivacy
+          plutil -lint Sources/Resources/Info.plist
+
+      - name: Install XcodeGen & SwiftLint
+        run: brew install xcodegen swiftlint
+
+      - name: Generate Xcode project
+        run: xcodegen generate --spec project.yml
+
+      - name: Run SwiftLint
+        run: swiftlint --strict
+
+      - name: Build & Test iOS Simulator
+        run: |
+          xcodebuild test \
+            -project MiVaultNotes.xcodeproj \
+            -scheme MiVaultNotes \
+            -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+            CODE_SIGNING_ALLOWED=NO

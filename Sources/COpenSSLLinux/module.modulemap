@@ -1,0 +1,7 @@
+module COpenSSLLinux [system] {
+  header "/usr/include/openssl/evp.h"
+  header "/usr/include/openssl/rand.h"
+  header "/usr/include/openssl/kdf.h"
+  link "crypto"
+  export *
+}
