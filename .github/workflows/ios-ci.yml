@@ -26,8 +26,8 @@ jobs:
           bash scripts/validate_compliance.sh
 
   ios-build-and-test:
-    name: Build, Test & Compliance (macOS-14)
-    runs-on: macos-14
+    name: Build, Test & Compliance (macOS-26-intel)
+    runs-on: macos-26-intel
     timeout-minutes: 40
 
     steps:
