@@ -76,7 +76,6 @@ public struct HomeView: View {
                         .background(Color.red.opacity(0.85))
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .padding(.horizontal)
-                        .accessibilityLabel("Error: \(errorMessage)")
                 }
 
                 Picker("View", selection: $isTasksSelected) {
@@ -88,7 +87,13 @@ public struct HomeView: View {
                 .accessibilityIdentifier("homeSegmentPicker")
 
                 if isTasksSelected {
-                    tasksSection
+                    HomeTasksSectionView(
+                        newTaskTitle: $newTaskTitle,
+                        tasks: tasks,
+                        onAdd: addTask,
+                        onToggle: toggleTask,
+                        onDelete: deleteTasks
+                    )
                 } else {
                     notesSection
                 }
@@ -97,33 +102,8 @@ public struct HomeView: View {
             .onChange(of: searchText) {
                 Task { await runSearch() }
             }
-            .task {
-                await reloadData()
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: onOpenVault) {
-                        Image(systemName: "lock.shield")
-                    }
-                    .accessibilityLabel("Secret Vault")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                            isGridLayout.toggle()
-                        }
-                    } label: {
-                        Image(systemName: isGridLayout ? "list.bullet" : "square.grid.2x2")
-                    }
-                    .accessibilityLabel("Toggle Grid or List")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: onOpenSettings) {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                }
-            }
+            .task { await reloadData() }
+            .toolbar { homeToolbar }
             .overlay(alignment: .bottomTrailing) {
                 if !isTasksSelected {
                     Button(action: onCreateNote) {
@@ -142,15 +122,33 @@ public struct HomeView: View {
         }
     }
 
+    @ToolbarContentBuilder
+    private var homeToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(action: onOpenVault) { Image(systemName: "lock.shield") }
+                .accessibilityLabel("Secret Vault")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { isGridLayout.toggle() }
+            } label: {
+                Image(systemName: isGridLayout ? "list.bullet" : "square.grid.2x2")
+            }
+            .accessibilityLabel("Toggle Grid or List")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(action: onOpenSettings) { Image(systemName: "gearshape") }
+                .accessibilityLabel("Settings")
+        }
+    }
+
     private var notesSection: some View {
         VStack(spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(folders, id: \.self) { folder in
                         Button(folder) {
-                            withAnimation(.easeInOut(duration: 0.18)) {
-                                selectedFolder = folder
-                            }
+                            withAnimation(.easeInOut(duration: 0.18)) { selectedFolder = folder }
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(selectedFolder == folder ? MiTheme.royalNavy : .secondary.opacity(0.2))
@@ -168,143 +166,58 @@ public struct HomeView: View {
                 )
             } else if isGridLayout {
                 ScrollView {
-                    LazyVGrid(
-                        columns: [GridItem(.flexible()), GridItem(.flexible())],
-                        spacing: 12
-                    ) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(filteredNotes) { note in
-                            Button { onSelectNote(note) } label: {
-                                noteCard(note)
-                            }
-                            .buttonStyle(.plain)
+                            Button { onSelectNote(note) } label: { HomeNoteCardView(note: note) }
+                                .buttonStyle(.plain)
                         }
                     }
                     .padding(.horizontal)
                 }
-                .refreshable {
-                    onOpenVault()
-                }
+                .refreshable { onOpenVault() }
             } else {
                 List(filteredNotes) { note in
                     Button { onSelectNote(note) } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(note.title.isEmpty ? "Untitled" : note.title)
-                                    .font(.headline)
-                                if note.isPinned {
-                                    Image(systemName: "pin.fill")
-                                        .font(.caption)
-                                        .foregroundStyle(MiTheme.brandGold)
-                                }
-                            }
-                            Text(note.body)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(2)
+                            Text(note.title.isEmpty ? "Untitled" : note.title).font(.headline)
+                            Text(note.body).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                         }
                     }
                     .buttonStyle(.plain)
                 }
-                .refreshable {
-                    onOpenVault()
-                }
+                .refreshable { onOpenVault() }
             }
         }
     }
 
-    private func noteCard(_ note: Note) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(note.title.isEmpty ? "Untitled" : note.title)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer()
-                if note.isPinned {
-                    Image(systemName: "pin.fill")
-                        .font(.caption)
-                        .foregroundStyle(MiTheme.brandGold)
-                }
-            }
-            Text(note.body)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(4)
-            Spacer(minLength: 0)
+    private func addTask(_ title: String) {
+        Task {
+            do {
+                try await mainDB.saveTask(QuickTask(title: title))
+                await reloadData()
+                onDataChanged()
+            } catch { errorMessage = "Could not save task." }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
-        .background(MiTheme.warmCream)
-        .clipShape(RoundedRectangle(cornerRadius: MiTheme.cardCornerRadius))
     }
 
-    private var tasksSection: some View {
-        VStack(spacing: 8) {
-            HStack {
-                TextField("New quick task...", text: $newTaskTitle)
-                    .textFieldStyle(.roundedBorder)
-                Button("Add") {
-                    let trimmed = newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !trimmed.isEmpty else { return }
-                    newTaskTitle = ""
-                    Task {
-                        let task = QuickTask(title: trimmed)
-                        do {
-                            try await mainDB.saveTask(task)
-                            await reloadData()
-                            onDataChanged()
-                        } catch {
-                            errorMessage = "Could not save task."
-                        }
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(MiTheme.royalNavy)
-            }
-            .padding(.horizontal)
+    private func toggleTask(_ task: QuickTask) {
+        Task {
+            var updated = task
+            updated.isCompleted.toggle()
+            do {
+                try await mainDB.saveTask(updated)
+                await reloadData()
+                onDataChanged()
+            } catch { errorMessage = "Could not update task." }
+        }
+    }
 
-            if tasks.isEmpty {
-                ContentUnavailableView(
-                    "No Tasks Yet",
-                    systemImage: "checklist",
-                    description: Text("Add quick reminders above.")
-                )
-            } else {
-                List {
-                    ForEach(tasks) { task in
-                        HStack {
-                            Button {
-                                Task {
-                                    var updated = task
-                                    updated.isCompleted.toggle()
-                                    do {
-                                        try await mainDB.saveTask(updated)
-                                        await reloadData()
-                                        onDataChanged()
-                                    } catch {
-                                        errorMessage = "Could not update task."
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(task.isCompleted ? MiTheme.brandGold : .secondary)
-                            }
-                            .buttonStyle(.plain)
-                            Text(task.title)
-                                .strikethrough(task.isCompleted)
-                        }
-                    }
-                    .onDelete { offsets in
-                        let toDelete = offsets.map { tasks[$0].id }
-                        Task {
-                            for id in toDelete {
-                                try? await mainDB.deleteTask(id: id)
-                            }
-                            await reloadData()
-                            onDataChanged()
-                        }
-                    }
-                }
-            }
+    private func deleteTasks(_ offsets: IndexSet) {
+        let toDelete = offsets.map { tasks[$0].id }
+        Task {
+            for id in toDelete { try? await mainDB.deleteTask(id: id) }
+            await reloadData()
+            onDataChanged()
         }
     }
 
@@ -314,9 +227,7 @@ public struct HomeView: View {
             tasks = try await mainDB.fetchTasks()
             await runSearch()
             errorMessage = nil
-        } catch {
-            errorMessage = "Failed to load stored notes."
-        }
+        } catch { errorMessage = "Failed to load stored notes." }
     }
 
     private func runSearch() async {
