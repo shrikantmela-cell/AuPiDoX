@@ -39,7 +39,12 @@ final class CoreSearchTests: XCTestCase {
 
         // Purge & zeroize MUST invalidate the RAM index immediately.
         await vaultSearch.purgeAndZeroize()
-        XCTAssertThrowsError(try await vaultSearch.search(query: "obsidian-quantum-4242", grant: grant))
+        do {
+            _ = try await vaultSearch.search(query: "obsidian-quantum-4242", grant: grant)
+            XCTFail("Expected invalidGrant after purgeAndZeroize()")
+        } catch let error as CoreSecurityError {
+            XCTAssertEqual(error, .invalidGrant)
+        }
     }
 
     func testInNoteFinderWrapAround() {
