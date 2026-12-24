@@ -12,6 +12,7 @@ settings:
     DEVELOPMENT_TEAM: "XXXXXXXXXX"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: YES
 
 targets:
   CoreSecurity:
@@ -136,6 +137,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mivaultnotes.app
         INFOPLIST_FILE: Sources/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/MiVaultNotes.entitlements
     dependencies:
       - target: CoreSecurity
