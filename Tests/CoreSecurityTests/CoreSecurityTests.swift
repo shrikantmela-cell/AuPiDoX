@@ -65,12 +65,12 @@ final class CoreSecurityTests: XCTestCase {
     }
 
     func testClipboardGuardWipesOnlyWhenUnchanged() async {
-        let pb = MockPasteboard()
-        let guarder = ClipboardGuard(pasteboard: pb)
+        let pasteboard = MockPasteboard()
+        let guarder = ClipboardGuard(pasteboard: pasteboard)
         await guarder.copySensitive("vault-secret-123", expiresAfter: 0.05)
-        XCTAssertEqual(pb.value, "vault-secret-123")
+        XCTAssertEqual(pasteboard.value, "vault-secret-123")
         try? await Task.sleep(nanoseconds: 150_000_000)
-        XCTAssertNil(pb.value)
+        XCTAssertNil(pasteboard.value)
     }
 
     func testMemoryZeroizerClearsBuffers() {

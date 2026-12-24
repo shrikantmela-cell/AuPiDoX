@@ -11,12 +11,12 @@ private struct AlwaysTrueBiometrics: BiometricAuthenticating {
 final class CoreStorageTests: XCTestCase {
     func testNoteMoverAtomicallyEncryptsAndPurgesMainDB() async throws {
         let crypto = PlatformVaultCrypto()
-        let masterKey = try crypto.randomBytes(count: 32)
+        let rootKey = try crypto.randomBytes(count: 32)
         let session = VaultSessionManager(biometrics: AlwaysTrueBiometrics())
         let grant = try await session.unlockWithBiometrics()
 
         let mainDB = MainDatabase()
-        let vaultDB = VaultDatabase(crypto: crypto, sessionManager: session, masterKey: masterKey)
+        let vaultDB = VaultDatabase(crypto: crypto, sessionManager: session, rootKey: rootKey)
         let mover = NoteMover(mainDB: mainDB, vaultDB: vaultDB)
 
         let note = Note(title: "Passport Backup", body: "secret-passport-991", boundary: .main)

@@ -12,7 +12,7 @@ public struct EditorView: View {
     @State private var showFindBar = false
     @State private var matchIndex = 0
     private let finder = InNoteFinder()
-    private let ai = LocalAIAssistant()
+    private let assistant = LocalAIAssistant()
 
     public init(title: Binding<String>, bodyText: Binding<String>) {
         self._title = title
@@ -47,7 +47,7 @@ public struct EditorView: View {
                     .accessibilityLabel("Find in Note")
                 Spacer()
                 Button {
-                    let bullets = ai.summarizeThreeBullets(bodyText)
+                    let bullets = assistant.summarizeThreeBullets(bodyText)
                     if !bullets.isEmpty {
                         bodyText.append("\n\nSummary:\n" + bullets.map { "• \($0)" }.joined(separator: "\n"))
                     }

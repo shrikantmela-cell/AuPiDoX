@@ -8,11 +8,11 @@ final class CoreAITests: XCTestCase {
     }
 
     func testVoiceStructuringAndSensitiveDocDetection() {
-        let ai = LocalAIAssistant()
-        let structured = ai.structureTranscript("Team sync. We need to ship release Friday. Call Alex tomorrow.")
+        let assistant = LocalAIAssistant()
+        let structured = assistant.structureTranscript("Team sync. We need to ship release Friday. Call Alex tomorrow.")
         XCTAssertEqual(structured.title, "Team sync")
         XCTAssertFalse(structured.actionItems.isEmpty)
-        XCTAssertTrue(ai.detectsSensitiveDocument(ocrText: "Passport Number 123456789012"))
-        XCTAssertFalse(ai.detectsSensitiveDocument(ocrText: "Pick up apples and bread"))
+        XCTAssertTrue(assistant.detectsSensitiveDocument(ocrText: "Passport Number 123456789012"))
+        XCTAssertFalse(assistant.detectsSensitiveDocument(ocrText: "Pick up apples and bread"))
     }
 }

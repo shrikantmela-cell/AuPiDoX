@@ -13,12 +13,12 @@ private struct MockBio: BiometricAuthenticating {
 final class CoreSearchTests: XCTestCase {
     func testZeroLeakageBetweenMainSearchAndVault() async throws {
         let crypto = PlatformVaultCrypto()
-        let masterKey = try crypto.randomBytes(count: 32)
+        let rootKey = try crypto.randomBytes(count: 32)
         let session = VaultSessionManager(biometrics: MockBio())
         let grant = try await session.unlockWithBiometrics()
 
         let mainDB = MainDatabase()
-        let vaultDB = VaultDatabase(crypto: crypto, sessionManager: session, masterKey: masterKey)
+        let vaultDB = VaultDatabase(crypto: crypto, sessionManager: session, rootKey: rootKey)
         let mainSearch = MainSearchService(store: mainDB, semanticProvider: OnDeviceSemanticEmbedder())
         let vaultSearch = EphemeralVaultSearchService()
 

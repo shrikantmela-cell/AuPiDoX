@@ -47,7 +47,15 @@ public actor EphemeralVaultSearchService {
         guard !tokens.isEmpty else {
             return inMemoryNotes.values
                 .sorted { $0.updatedAt > $1.updatedAt }
-                .map { VaultSearchHit(id: $0.id, title: $0.title, snippet: String($0.body.prefix(120)), score: 1, updatedAt: $0.updatedAt) }
+                .map {
+                    VaultSearchHit(
+                        id: $0.id,
+                        title: $0.title,
+                        snippet: String($0.body.prefix(120)),
+                        score: 1,
+                        updatedAt: $0.updatedAt
+                    )
+                }
         }
         var scores: [UUID: Int] = [:]
         for token in tokens {
@@ -57,7 +65,13 @@ public actor EphemeralVaultSearchService {
         }
         return scores.compactMap { id, score -> VaultSearchHit? in
             guard let note = inMemoryNotes[id] else { return nil }
-            return VaultSearchHit(id: id, title: note.title, snippet: String(note.body.prefix(120)), score: score, updatedAt: note.updatedAt)
+            return VaultSearchHit(
+                id: id,
+                title: note.title,
+                snippet: String(note.body.prefix(120)),
+                score: score,
+                updatedAt: note.updatedAt
+            )
         }.sorted { $0.score == $1.score ? $0.updatedAt > $1.updatedAt : $0.score > $1.score }
     }
 

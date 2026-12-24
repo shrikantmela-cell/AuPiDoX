@@ -110,7 +110,15 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
             return activeNotes
                 .sorted { $0.updatedAt > $1.updatedAt }
                 .prefix(max(limit, 0))
-                .map { MainSearchHit(id: $0.id, title: $0.title, snippet: String($0.body.prefix(120)), score: 1.0, updatedAt: $0.updatedAt) }
+                .map {
+                    MainSearchHit(
+                        id: $0.id,
+                        title: $0.title,
+                        snippet: String($0.body.prefix(120)),
+                        score: 1.0,
+                        updatedAt: $0.updatedAt
+                    )
+                }
         }
 
         var hits: [MainSearchHit] = []
@@ -155,18 +163,18 @@ public actor VaultDatabase: VaultSearchableStore {
     private var encryptedBlobs: [UUID: Data] = [:]
     private let crypto: any VaultCryptoProviding
     private let sessionManager: VaultSessionManager
-    private let masterKey: Data
+    private let rootKey: Data
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
     public init(
         crypto: any VaultCryptoProviding = PlatformVaultCrypto(),
         sessionManager: VaultSessionManager,
-        masterKey: Data
+        rootKey: Data
     ) {
         self.crypto = crypto
         self.sessionManager = sessionManager
-        self.masterKey = masterKey
+        self.rootKey = rootKey
     }
 
     public func saveEncryptedNote(_ note: Note, grant: VaultAccessGrant) async throws {
@@ -176,7 +184,7 @@ public actor VaultDatabase: VaultSearchableStore {
         vaultNote.boundary = .vault
         let plaintext = try encoder.encode(vaultNote)
         let noteKey = try crypto.deriveKey(
-            masterKey: masterKey,
+            rootKey: rootKey,
             salt: Data(vaultNote.id.uuidString.utf8),
             info: Data("vault-note-v1".utf8)
         )
@@ -193,7 +201,7 @@ public actor VaultDatabase: VaultSearchableStore {
         var results: [Note] = []
         for (id, blob) in encryptedBlobs {
             let noteKey = try crypto.deriveKey(
-                masterKey: masterKey,
+                rootKey: rootKey,
                 salt: Data(id.uuidString.utf8),
                 info: Data("vault-note-v1".utf8)
             )
@@ -274,13 +282,13 @@ public struct EncryptedBackupArchive: Sendable {
     }
 
     public func export(notes: [Note], password: String) throws -> Data {
-        let key = try crypto.deriveKey(masterKey: Data(password.utf8), salt: Self.salt, info: Data("backup".utf8))
+        let key = try crypto.deriveKey(rootKey: Data(password.utf8), salt: Self.salt, info: Data("backup".utf8))
         let payload = try JSONEncoder().encode(notes)
         return try crypto.seal(payload, key: key, associatedData: Self.aad)
     }
 
     public func `import`(archive: Data, password: String) throws -> [Note] {
-        let key = try crypto.deriveKey(masterKey: Data(password.utf8), salt: Self.salt, info: Data("backup".utf8))
+        let key = try crypto.deriveKey(rootKey: Data(password.utf8), salt: Self.salt, info: Data("backup".utf8))
         let plaintext = try crypto.open(archive, key: key, associatedData: Self.aad)
         return try JSONDecoder().decode([Note].self, from: plaintext)
     }

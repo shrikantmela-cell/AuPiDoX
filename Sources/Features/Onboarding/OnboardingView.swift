@@ -10,8 +10,16 @@ public struct OnboardingView: View {
 
     public var body: some View {
         TabView {
-            onboardingPage(icon: "note.text", title: "Zero-Clutter Notes", subtitle: "Launch straight into writing with instant search and checklists.")
-            onboardingPage(icon: "lock.shield", title: "Fortress Secret Vault", subtitle: "AES-256-GCM encryption with isolated RAM-only Vault Search.")
+            onboardingPage(
+                icon: "note.text",
+                title: "Zero-Clutter Notes",
+                subtitle: "Launch straight into writing with instant search and checklists."
+            )
+            onboardingPage(
+                icon: "lock.shield",
+                title: "Fortress Secret Vault",
+                subtitle: "AES-256-GCM encryption with isolated RAM-only Vault Search."
+            )
             VStack(spacing: 16) {
                 Image(systemName: "checkmark.seal").font(.largeTitle)
                 Text("100% Private. Zero Account Required.").font(.title2.bold())

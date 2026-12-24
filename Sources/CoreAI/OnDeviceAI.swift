@@ -65,8 +65,12 @@ public struct LocalAIAssistant: Sendable {
         let title = sentences.first.map { String($0.prefix(48)) } ?? "Voice Note"
         let bullets = Array(sentences.prefix(3))
         let actions = sentences.filter {
-            let l = $0.lowercased()
-            return l.contains("todo") || l.contains("need to") || l.contains("buy") || l.contains("call") || l.contains("send")
+            let lower = $0.lowercased()
+            return lower.contains("todo")
+                || lower.contains("need to")
+                || lower.contains("buy")
+                || lower.contains("call")
+                || lower.contains("send")
         }
         return StructuredVoiceNote(title: title, summaryBullets: bullets, actionItems: actions)
     }
@@ -102,7 +106,11 @@ public struct BYOKCloudConnector: Sendable {
 
     public func prepareRequest(payload: SensitivityCheckedPayload, userConsentGranted: Bool) throws -> Data {
         guard userConsentGranted else {
-            throw NSError(domain: "com.mivaultnotes.byok", code: 403, userInfo: [NSLocalizedDescriptionKey: "Explicit user consent required."])
+            throw NSError(
+                domain: "com.mivaultnotes.byok",
+                code: 403,
+                userInfo: [NSLocalizedDescriptionKey: "Explicit user consent required."]
+            )
         }
         return Data(payload.text.utf8)
     }

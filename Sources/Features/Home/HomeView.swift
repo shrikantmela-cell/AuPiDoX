@@ -53,7 +53,11 @@ public struct HomeView: View {
                 .padding(.horizontal)
 
                 if hits.isEmpty {
-                    ContentUnavailableView("No Notes Yet", systemImage: "note.text", description: Text("Tap + to start writing privately on-device."))
+                    ContentUnavailableView(
+                        "No Notes Yet",
+                        systemImage: "note.text",
+                        description: Text("Tap + to start writing privately on-device.")
+                    )
                 } else {
                     List(hits) { hit in
                         VStack(alignment: .leading, spacing: 4) {

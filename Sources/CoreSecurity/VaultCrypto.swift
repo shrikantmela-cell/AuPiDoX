@@ -80,7 +80,7 @@ public final class MemoryZeroizer: Sendable {
 public protocol VaultCryptoProviding: Sendable {
     func seal(_ plaintext: Data, key: Data, associatedData: Data) throws -> Data
     func open(_ ciphertext: Data, key: Data, associatedData: Data) throws -> Data
-    func deriveKey(masterKey: Data, salt: Data, info: Data) throws -> Data
+    func deriveKey(rootKey: Data, salt: Data, info: Data) throws -> Data
     func randomBytes(count: Int) throws -> Data
 }
 
@@ -186,10 +186,10 @@ public struct PlatformVaultCrypto: VaultCryptoProviding {
         #endif
     }
 
-    public func deriveKey(masterKey: Data, salt: Data, info: Data) throws -> Data {
+    public func deriveKey(rootKey: Data, salt: Data, info: Data) throws -> Data {
         #if canImport(CryptoKit)
         let derived = HKDF<SHA256>.deriveKey(
-            inputKeyMaterial: SymmetricKey(data: masterKey),
+            inputKeyMaterial: SymmetricKey(data: rootKey),
             salt: salt,
             info: info,
             outputByteCount: 32
@@ -203,7 +203,7 @@ public struct PlatformVaultCrypto: VaultCryptoProviding {
         defer { EVP_PKEY_CTX_free(pctx) }
         var outLen = out.count
         let saltBytes = Array(salt)
-        let keyBytes = Array(masterKey)
+        let keyBytes = Array(rootKey)
         let infoBytes = Array(info)
         guard EVP_PKEY_derive_init(pctx) == 1,
               EVP_PKEY_CTX_set_hkdf_md(pctx, EVP_sha256()) == 1,

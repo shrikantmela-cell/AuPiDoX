@@ -103,13 +103,13 @@ public actor VaultSessionManager {
 
     public func configurePINs(realPIN: String, decoyPIN: String? = nil) throws {
         self.realPINHash = try crypto.deriveKey(
-            masterKey: Data(realPIN.utf8),
+            rootKey: Data(realPIN.utf8),
             salt: pinSalt,
             info: Data("real-pin".utf8)
         )
         if let decoyPIN, !decoyPIN.isEmpty, decoyPIN != realPIN {
             self.decoyPINHash = try crypto.deriveKey(
-                masterKey: Data(decoyPIN.utf8),
+                rootKey: Data(decoyPIN.utf8),
                 salt: pinSalt,
                 info: Data("decoy-pin".utf8)
             )
@@ -143,8 +143,8 @@ public actor VaultSessionManager {
         guard biometrics.canEvaluateBiometrics() else {
             throw CoreSecurityError.biometricsUnavailable
         }
-        let ok = try await biometrics.evaluate(reason: reason)
-        guard ok else {
+        let authenticated = try await biometrics.evaluate(reason: reason)
+        guard authenticated else {
             throw CoreSecurityError.authenticationFailed
         }
         let grant = VaultAccessGrant(isDecoy: false, issuedAt: now())
@@ -155,7 +155,7 @@ public actor VaultSessionManager {
 
     public func unlockWithPIN(_ pin: String) throws -> VaultAuthOutcome {
         let candidate = try crypto.deriveKey(
-            masterKey: Data(pin.utf8),
+            rootKey: Data(pin.utf8),
             salt: pinSalt,
             info: Data("real-pin".utf8)
         )
@@ -166,7 +166,7 @@ public actor VaultSessionManager {
             return .realVault(grant)
         }
         let decoyCandidate = try crypto.deriveKey(
-            masterKey: Data(pin.utf8),
+            rootKey: Data(pin.utf8),
             salt: pinSalt,
             info: Data("decoy-pin".utf8)
         )
@@ -192,8 +192,8 @@ public actor VaultSessionManager {
     private func constantTimeEquals(_ lhs: Data, _ rhs: Data) -> Bool {
         guard lhs.count == rhs.count else { return false }
         var diff: UInt8 = 0
-        for (a, b) in zip(lhs, rhs) {
-            diff |= (a ^ b)
+        for (lhsByte, rhsByte) in zip(lhs, rhs) {
+            diff |= (lhsByte ^ rhsByte)
         }
         return diff == 0
     }

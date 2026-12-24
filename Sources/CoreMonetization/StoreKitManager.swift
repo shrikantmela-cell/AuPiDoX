@@ -108,9 +108,24 @@ public actor StoreKitManager: MonetizationManaging {
         }
         #else
         return [
-            StoreProductInfo(id: MiVaultProductID.proMonthly.rawValue, displayName: "Pro Monthly", displayPrice: "$2.99", subscriptionPeriodLabel: "month"),
-            StoreProductInfo(id: MiVaultProductID.proAnnual.rawValue, displayName: "Pro Annual", displayPrice: "$24.99", subscriptionPeriodLabel: "year"),
-            StoreProductInfo(id: MiVaultProductID.proLifetime.rawValue, displayName: "Pro Lifetime", displayPrice: "$49.99", subscriptionPeriodLabel: nil)
+            StoreProductInfo(
+                id: MiVaultProductID.proMonthly.rawValue,
+                displayName: "Pro Monthly",
+                displayPrice: "$2.99",
+                subscriptionPeriodLabel: "month"
+            ),
+            StoreProductInfo(
+                id: MiVaultProductID.proAnnual.rawValue,
+                displayName: "Pro Annual",
+                displayPrice: "$24.99",
+                subscriptionPeriodLabel: "year"
+            ),
+            StoreProductInfo(
+                id: MiVaultProductID.proLifetime.rawValue,
+                displayName: "Pro Lifetime",
+                displayPrice: "$49.99",
+                subscriptionPeriodLabel: nil
+            )
         ]
         #endif
     }
