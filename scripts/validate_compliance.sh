@@ -9,7 +9,10 @@ import plistlib
 import re
 import sys
 from pathlib import Path
-import yaml
+try:
+    import yaml
+except ImportError:
+    yaml = None
 
 root = Path(sys.argv[1])
 errors = []
@@ -67,10 +70,16 @@ for rel in (
 ):
     check((root / rel).is_file(), f"Missing {rel}")
 
-wf = yaml.safe_load((root / ".github/workflows/ios-ci.yml").read_text(encoding="utf-8"))
-check("jobs" in wf and "ios-build-and-test" in wf["jobs"], "ios-ci.yml missing jobs.ios-build-and-test")
-proj = yaml.safe_load((root / "project.yml").read_text(encoding="utf-8"))
-check("MiVaultNotes" in proj.get("targets", {}), "project.yml missing MiVaultNotes target")
+wf_text = (root / ".github/workflows/ios-ci.yml").read_text(encoding="utf-8")
+proj_text = (root / "project.yml").read_text(encoding="utf-8")
+if yaml is not None:
+    wf = yaml.safe_load(wf_text)
+    check("jobs" in wf and "ios-build-and-test" in wf["jobs"], "ios-ci.yml missing jobs.ios-build-and-test")
+    proj = yaml.safe_load(proj_text)
+    check("MiVaultNotes" in proj.get("targets", {}), "project.yml missing MiVaultNotes target")
+else:
+    check("ios-build-and-test:" in wf_text, "ios-ci.yml missing ios-build-and-test")
+    check("MiVaultNotes:" in proj_text, "project.yml missing MiVaultNotes target")
 
 # 6. Swift balanced delimiters sanity check
 for p in sorted((root / "Sources").rglob("*.swift")) + sorted((root / "Tests").rglob("*.swift")):
