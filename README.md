@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/shrikantmela-cell/MiVaultNotes/actions/workflows/ios-ci.yml">
-    <img src="https://github.com/shrikantmela-cell/MiVaultNotes/actions/workflows/ios-ci.yml/badge.svg" alt="iOS CI" />
+  <a href="https://github.com/shrikantmela-cell/AuPiDoX/actions/workflows/ios-ci.yml">
+    <img src="https://github.com/shrikantmela-cell/AuPiDoX/actions/workflows/ios-ci.yml/badge.svg" alt="iOS CI" />
   </a>
   <img src="https://img.shields.io/badge/iOS-17.0%2B-1D3982" alt="iOS 17.0+" />
   <img src="https://img.shields.io/badge/Swift-6.0_Strict_Concurrency-E6A32A" alt="Swift 6.0" />
