@@ -5,9 +5,9 @@ import StoreKit
 
 /// Canonical StoreKit 2 product IDs matching `Sources/Resources/StoreKitConfig.storekit`.
 public enum MiVaultProductID: String, CaseIterable, Sendable {
-    case proMonthly = "com.mivaultnotes.pro.monthly"
-    case proAnnual = "com.mivaultnotes.pro.annual"
-    case proLifetime = "com.mivaultnotes.pro.lifetime"
+    case proMonthly = "com.aupidox.pro.monthly"
+    case proAnnual = "com.aupidox.pro.annual"
+    case proLifetime = "com.aupidox.pro.lifetime"
 }
 
 public struct ProEntitlement: Sendable, Equatable {

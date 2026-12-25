@@ -107,7 +107,7 @@ public struct BYOKCloudConnector: Sendable {
     public func prepareRequest(payload: SensitivityCheckedPayload, userConsentGranted: Bool) throws -> Data {
         guard userConsentGranted else {
             throw NSError(
-                domain: "com.mivaultnotes.byok",
+                domain: "com.aupidox.byok",
                 code: 403,
                 userInfo: [NSLocalizedDescriptionKey: "Explicit user consent required."]
             )

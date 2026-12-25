@@ -25,7 +25,7 @@
 
 - **Surface Simplicity:** Fast, distraction-free writing, folder pills, `Notes | Tasks` segmented switch, floating `+` action, paper tints, and pull-down Secret Vault access. Zero ads, zero accounts, zero tracking.
 - **Hardened Dual-Boundary Security:** Standard notes and Secret Vault notes live in strictly isolated stores and search boundaries. Searching on the Home screen never reads, scores, or leaks Vault notes—even while the Vault is unlocked.
-- **Privacy-First On-Device AI:** Local voice-to-note structuring, summarization, action-item extraction, semantic search, and sensitive-document detection, with a type-level guard blocking `.vault` notes from external/BYOK connectors.
+- **Privacy-First On-Device AI (`CoreAI`):** Core library helpers for text-based note structuring, summarization, action-item extraction, semantic search, and sensitive-document detection, with a type-level guard blocking `.vault` notes from external/BYOK connectors. (Live microphone/camera OCR capture UI is planned for a future release.)
 
 ---
 
@@ -108,7 +108,7 @@ Verified on **GitHub Actions (`macos-26-intel`, Xcode 26.6, Swift 6.0 strict con
 | `xcodegen generate --spec project.yml` | Passed |
 | `swiftlint --strict` | Passed (0 violations) |
 | `CoreSecurityTests` | 7 / 7 passed |
-| `CoreStorageTests` | 3 / 3 passed |
+| `CoreStorageTests` | 4 / 4 passed |
 | `CoreSearchTests` (Dual-Boundary isolation) | 2 / 2 passed |
 | `CoreAITests` | 2 / 2 passed |
 | `CoreMonetizationTests` | 2 / 2 passed |
@@ -128,7 +128,7 @@ Verified on **GitHub Actions (`macos-26-intel`, Xcode 26.6, Swift 6.0 strict con
 ## Pre-Release Owner Checklist
 
 Before submitting **AuPiDoX** to App Store Connect:
-1. Replace placeholder bundle ID prefix (`com.mivaultnotes.*` → e.g. `com.aupidox.*`) and `DEVELOPMENT_TEAM` (`XXXXXXXXXX`).
+1. ~~Update bundle ID prefix to `com.aupidox.*` and App Group to `group.com.aupidox.shared`~~ *(Done)*. Replace placeholder `DEVELOPMENT_TEAM` (`XXXXXXXXXX`) with your Apple Developer Team ID.
 2. Replace placeholder Privacy Policy, Terms of Use, and support email links in `SettingsView.swift` and `AppStoreSubmission/`.
-3. Back `MainDatabase` and `VaultDatabase` with persistent on-disk SQLite3 + `NSFileProtectionComplete`.
-4. Complete formal trademark filing (IP India Class 9 & 42 / WIPO) and App Store Connect setup.
+3. Register `com.aupidox.app`, `com.aupidox.app.widgets`, `group.com.aupidox.shared`, and StoreKit 2 products (`com.aupidox.pro.*`) in App Store Connect and verify Sandbox/TestFlight purchase + restore.
+4. Complete formal trademark filing (IP India Class 9 & 42 / WIPO), capture final App Store screenshots, and submit via TestFlight / Xcode Cloud.

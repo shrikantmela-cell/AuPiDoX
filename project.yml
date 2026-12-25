@@ -1,6 +1,6 @@
 name: MiVaultNotes
 options:
-  bundleIdPrefix: com.mivaultnotes
+  bundleIdPrefix: com.aupidox
   deploymentTarget:
     iOS: "17.0"
   defaultConfig: Debug
@@ -118,7 +118,7 @@ targets:
     sources: [Sources/Widgets]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mivaultnotes.app.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.app.widgets
         INFOPLIST_FILE: Sources/Resources/Widgets-Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/Widgets.entitlements
@@ -138,7 +138,7 @@ targets:
           - "Widgets-Info.plist"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.mivaultnotes.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.app
         INFOPLIST_FILE: Sources/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/MiVaultNotes.entitlements

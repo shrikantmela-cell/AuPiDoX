@@ -3,18 +3,19 @@
 - **App Name**: **AuPiDoX**
 - **Tagline**: *Infinite Wisdom, Sealed in Gold*
 - **Subtitle**: Private Notes & Secret Vault
-- **Bundle ID**: `com.mivaultnotes.app` *(replace with owner's reverse-DNS e.g. `com.aupidox.app` before App Store Connect submission)*
+- **Bundle ID**: `com.aupidox.app`
+- **App Group**: `group.com.aupidox.shared`
 - **Primary Category**: Productivity
 - **Secondary Category**: Utilities
 - **Age Rating**: 4+
-- **Keywords**: notes,vault,private notes,encrypted,checklist,tasks,offline,ocr,voice notes,aupidox
+- **Keywords**: notes,vault,private notes,encrypted,checklist,tasks,offline,secure notes,diary,aupidox
 
 ## StoreKit 2 Products
 | Reference Name | Product ID | Type | Price (USD) |
 |---|---|---|---|
-| AuPiDoX Pro Monthly | `com.mivaultnotes.pro.monthly` | Auto-Renewable (P1M) | $2.99 |
-| AuPiDoX Pro Annual | `com.mivaultnotes.pro.annual` | Auto-Renewable (P1Y, 7-day trial) | $24.99 |
-| AuPiDoX Pro Lifetime | `com.mivaultnotes.pro.lifetime` | Non-Consumable | $49.99 |
+| AuPiDoX Pro Monthly | `com.aupidox.pro.monthly` | Auto-Renewable (P1M) | $2.99 |
+| AuPiDoX Pro Annual | `com.aupidox.pro.annual` | Auto-Renewable (P1Y, 7-day trial) | $24.99 |
+| AuPiDoX Pro Lifetime | `com.aupidox.pro.lifetime` | Non-Consumable | $49.99 |
 
 ## Security Highlights
 - **AES-256-GCM** encryption via Apple `CryptoKit` with per-note AAD binding.

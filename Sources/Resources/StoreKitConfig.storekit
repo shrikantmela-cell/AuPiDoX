@@ -13,7 +13,7 @@
           "locale" : "en_US"
         }
       ],
-      "productID" : "com.mivaultnotes.pro.lifetime",
+      "productID" : "com.aupidox.pro.lifetime",
       "referenceName" : "AuPiDoX Pro Lifetime",
       "type" : "NonConsumable"
     }
@@ -52,7 +52,7 @@
               "locale" : "en_US"
             }
           ],
-          "productID" : "com.mivaultnotes.pro.monthly",
+          "productID" : "com.aupidox.pro.monthly",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "AuPiDoX Pro Monthly",
           "subscriptionGroupID" : "31000001",
@@ -78,7 +78,7 @@
               "locale" : "en_US"
             }
           ],
-          "productID" : "com.mivaultnotes.pro.annual",
+          "productID" : "com.aupidox.pro.annual",
           "recurringSubscriptionPeriod" : "P1Y",
           "referenceName" : "AuPiDoX Pro Annual",
           "subscriptionGroupID" : "31000001",

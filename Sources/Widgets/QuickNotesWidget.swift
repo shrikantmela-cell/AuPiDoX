@@ -11,7 +11,7 @@ public struct WidgetSnapshotPayload: Codable, Sendable {
     public let openTaskCount: Int
     public let generatedAt: Date
 
-    public static func load(groupID: String = "group.com.mivaultnotes.shared") -> WidgetSnapshotPayload {
+    public static func load(groupID: String = "group.com.aupidox.shared") -> WidgetSnapshotPayload {
         guard let url = FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: groupID)?
             .appendingPathComponent("widget_snapshot.json"),

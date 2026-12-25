@@ -58,7 +58,7 @@ The entire header is bound as GCM AAD, so flipping a byte in the magic, version,
 ## 3. On-Device AI
 
 ### Does AuPiDoX send my private notes to cloud AI servers?
-**No** by default. Voice-to-structured-note, semantic embeddings, three-bullet summarization, action-item extraction, and sensitive-document OCR detection run locally on-device.
+**No** by default. Text-to-structured-note, semantic embeddings, three-bullet summarization, action-item extraction, and sensitive-document pattern detection all run locally on-device *(live microphone/camera OCR capture UI is planned for a future update)*.
 
 ### Can optional BYOK (Bring-Your-Own-Key) cloud AI ever read Secret Vault notes?
 **No.** `BYOKCloudConnector` requires a `SensitivityCheckedPayload`, whose failable initializer returns `nil` whenever `sensitivity == .vault`. Explicit user consent is also required.

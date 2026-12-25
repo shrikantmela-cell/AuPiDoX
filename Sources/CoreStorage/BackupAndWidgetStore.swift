@@ -10,7 +10,7 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
 }
 
 public actor WidgetSnapshotStore {
-    public static let defaultAppGroupID = "group.com.mivaultnotes.shared"
+    public static let defaultAppGroupID = "group.com.aupidox.shared"
     public static let snapshotFileName = "widget_snapshot.json"
 
     public init() {}

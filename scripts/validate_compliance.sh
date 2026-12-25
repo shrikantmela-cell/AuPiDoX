@@ -49,7 +49,7 @@ sk_ids = {p["productID"] for p in sk.get("products", [])}
 for g in sk.get("subscriptionGroups", []):
     sk_ids.update(s["productID"] for s in g.get("subscriptions", []))
 swift_sk = (root / "Sources/CoreMonetization/StoreKitManager.swift").read_text(encoding="utf-8")
-swift_ids = set(re.findall(r'case\s+\w+\s*=\s*"(com\.mivaultnotes\.[^"]+)"', swift_sk))
+swift_ids = set(re.findall(r'case\s+\w+\s*=\s*"(com\.aupidox\.[^"]+)"', swift_sk))
 check(sk_ids == swift_ids, f"Product ID mismatch: {sorted(sk_ids)} != {sorted(swift_ids)}")
 
 # 4. Localization catalog
