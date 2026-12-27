@@ -146,6 +146,41 @@ final class CoreSecurityTests: XCTestCase {
         XCTAssertNil(pasteboard.value)
     }
 
+    func testVaultPINSetupPersistsAcrossRelaunch() async throws {
+        let keychain = InMemoryKeychainStore()
+        let firstSession = VaultSessionManager(
+            biometrics: MockBiometrics(available: false, succeeds: false),
+            keychain: keychain,
+            pinIterations: 10_000
+        )
+        let initiallyConfigured = await firstSession.hasConfiguredPINs
+        XCTAssertFalse(initiallyConfigured)
+
+        try await firstSession.configurePINs(realPIN: "2580", decoyPIN: "1470")
+
+        // Simulate app relaunch with a fresh VaultSessionManager sharing the same Keychain store.
+        let relaunchedSession = VaultSessionManager(
+            biometrics: MockBiometrics(available: false, succeeds: false),
+            keychain: keychain,
+            pinIterations: 10_000
+        )
+        let stillConfigured = await relaunchedSession.hasConfiguredPINs
+        XCTAssertTrue(stillConfigured)
+
+        let realOutcome = try await relaunchedSession.unlockWithPIN("2580")
+        guard case .realVault(let realGrant) = realOutcome else {
+            return XCTFail("Expected realVault unlock after relaunch")
+        }
+        XCTAssertFalse(realGrant.isDecoy)
+
+        await relaunchedSession.lock()
+        let decoyOutcome = try await relaunchedSession.unlockWithPIN("1470")
+        guard case .decoyVault(let decoyGrant) = decoyOutcome else {
+            return XCTFail("Expected decoyVault unlock after relaunch")
+        }
+        XCTAssertTrue(decoyGrant.isDecoy)
+    }
+
     func testMemoryZeroizerClearsBuffers() {
         var bytes: [UInt8] = [1, 2, 3, 4]
         MemoryZeroizer.zeroize(&bytes)

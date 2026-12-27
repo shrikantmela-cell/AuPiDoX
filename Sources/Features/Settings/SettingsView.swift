@@ -91,8 +91,12 @@ public struct SettingsView: View {
                 if !statusMessage.isEmpty {
                     Text(statusMessage).font(.caption).foregroundStyle(.secondary)
                 }
-                Link("Privacy Policy", destination: URL(string: "https://example.com/aupidox/privacy")!)
-                Link("Terms of Use", destination: URL(string: "https://example.com/aupidox/terms")!)
+            }
+
+            Section("Legal & Support") {
+                Text("Privacy Policy, Terms of Use, and Support URLs are configured prior to App Store release.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Settings")

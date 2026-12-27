@@ -27,14 +27,16 @@ private enum AppStoragePaths {
         supportDirectory.appendingPathComponent("vault_blobs.json")
     }
 
-    static func loadOrCreateRootKey() -> Data {
-        let keychain = SecurityKeychainStore(service: "com.aupidox.app.vault")
+    static func loadOrCreateRootKey(keychain: any KeychainStoring) throws -> Data {
         let account = "vault-root-key-v1"
-        if let existing = try? keychain.loadRootKey(account: account), existing.count == 32 {
+        if let existing = try keychain.loadRootKey(account: account) {
+            guard existing.count == 32 else {
+                throw CoreSecurityError.keychainFailure(-10)
+            }
             return existing
         }
-        let generated = (try? PlatformVaultCrypto().randomBytes(count: 32)) ?? Data(repeating: 0x5A, count: 32)
-        try? keychain.saveRootKey(generated, account: account, requireBiometry: false)
+        let generated = try PlatformVaultCrypto().randomBytes(count: 32)
+        try keychain.saveRootKey(generated, account: account, requireBiometry: false)
         return generated
     }
 }
@@ -52,24 +54,36 @@ struct MiVaultNotesApp: App {
     @State private var draftPinned = false
     @State private var draftTag = "personal"
     @State private var refreshID = UUID()
+    @State private var appAlertMessage: String?
 
     private let mainDB: MainDatabase
-    private let vaultDB: VaultDatabase
+    private let vaultDB: VaultDatabase?
+    private let vaultBootstrapError: String?
     private let storeManager = StoreKitManager()
     private let sessionManager: VaultSessionManager
     private let vaultSearch = EphemeralVaultSearchService()
     private let widgetSnapshotStore = WidgetSnapshotStore()
 
     init() {
-        let session = VaultSessionManager(biometrics: LocalAuthenticationBiometrics())
-        let rootKey = AppStoragePaths.loadOrCreateRootKey()
+        let keychain = SecurityKeychainStore(service: "com.aupidox.app.vault")
+        let session = VaultSessionManager(
+            biometrics: LocalAuthenticationBiometrics(),
+            keychain: keychain
+        )
         self.sessionManager = session
         self.mainDB = MainDatabase(storageURL: AppStoragePaths.mainDBURL)
-        self.vaultDB = VaultDatabase(
-            sessionManager: session,
-            rootKey: rootKey,
-            storageURL: AppStoragePaths.vaultDBURL
-        )
+        do {
+            let rootKey = try AppStoragePaths.loadOrCreateRootKey(keychain: keychain)
+            self.vaultDB = VaultDatabase(
+                sessionManager: session,
+                rootKey: rootKey,
+                storageURL: AppStoragePaths.vaultDBURL
+            )
+            self.vaultBootstrapError = nil
+        } catch {
+            self.vaultDB = nil
+            self.vaultBootstrapError = "Unable to access device Keychain for Secret Vault encryption."
+        }
     }
 
     var body: some Scene {
@@ -103,11 +117,19 @@ struct MiVaultNotesApp: App {
                 )
                 .id(refreshID)
                 .sheet(isPresented: $showVault) {
-                    VaultView(
-                        sessionManager: sessionManager,
-                        vaultDB: vaultDB,
-                        vaultSearch: vaultSearch
-                    )
+                    if let vaultDB {
+                        VaultView(
+                            sessionManager: sessionManager,
+                            vaultDB: vaultDB,
+                            vaultSearch: vaultSearch
+                        )
+                    } else {
+                        ContentUnavailableView(
+                            "Secret Vault Unavailable",
+                            systemImage: "exclamationmark.lock",
+                            description: Text(vaultBootstrapError ?? "Keychain access is required.")
+                        )
+                    }
                 }
                 .sheet(isPresented: $showSettings) {
                     NavigationStack { SettingsView(storeManager: storeManager) }
@@ -151,6 +173,17 @@ struct MiVaultNotesApp: App {
                         .accessibilityLabel("AuPiDoX privacy shield active")
                 }
             }
+            .alert(
+                "Storage Error",
+                isPresented: Binding(
+                    get: { appAlertMessage != nil },
+                    set: { if !$0 { appAlertMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) { appAlertMessage = nil }
+            } message: {
+                Text(appAlertMessage ?? "")
+            }
             .task {
                 await storeManager.startTransactionListener()
                 _ = try? await storeManager.syncCurrentEntitlements()
@@ -183,27 +216,42 @@ struct MiVaultNotesApp: App {
             boundary: .main,
             updatedAt: now
         )
-        try? await mainDB.saveNote(note)
-        if let vec = OnDeviceSemanticEmbedder().embed(text: "\(note.title) \(note.body)") {
-            try? await mainDB.saveSemanticVector(vec, for: note.id)
+        do {
+            try await mainDB.saveNote(note)
+            if let vec = OnDeviceSemanticEmbedder().embed(text: "\(note.title) \(note.body)") {
+                try await mainDB.saveSemanticVector(vec, for: note.id)
+            }
+            await syncWidgetSnapshot()
+            showEditor = false
+            refreshID = UUID()
+        } catch {
+            appAlertMessage = "Could not save note to device storage. Your edits are preserved."
         }
-        await syncWidgetSnapshot()
-        showEditor = false
-        refreshID = UUID()
     }
 
     private func deleteEditingNote() async {
-        if let id = editingNoteID {
-            try? await mainDB.moveToTrash(noteID: id)
-            await syncWidgetSnapshot()
+        guard let id = editingNoteID else {
+            showEditor = false
+            return
         }
-        showEditor = false
-        refreshID = UUID()
+        do {
+            try await mainDB.moveToTrash(noteID: id)
+            await syncWidgetSnapshot()
+            showEditor = false
+            refreshID = UUID()
+        } catch {
+            appAlertMessage = "Could not move note to trash. Please try again."
+        }
     }
 
     private func syncWidgetSnapshot() async {
-        let allNotes = (try? await mainDB.fetchAllNotes(includeDeleted: false)) ?? []
-        let allTasks = (try? await mainDB.fetchTasks()) ?? []
-        try? await widgetSnapshotStore.writeToAppGroup(from: allNotes, tasks: allTasks)
+        do {
+            let allNotes = try await mainDB.fetchAllNotes(includeDeleted: false)
+            let allTasks = try await mainDB.fetchTasks()
+            try await widgetSnapshotStore.writeToAppGroup(from: allNotes, tasks: allTasks)
+        } catch {
+            // App Group container may be unavailable in Simulator/unsigned builds.
+            _ = error
+        }
     }
 }

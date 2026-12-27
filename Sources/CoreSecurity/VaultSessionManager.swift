@@ -1,16 +1,34 @@
 import Foundation
 
+/// Persisted PBKDF2 PIN verifier record stored in Keychain (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`).
+public struct VaultPINRecord: Codable, Sendable, Equatable {
+    public let salt: Data
+    public let iterations: Int
+    public let realPINHash: Data
+    public let decoyPINHash: Data?
+
+    public init(salt: Data, iterations: Int, realPINHash: Data, decoyPINHash: Data? = nil) {
+        self.salt = salt
+        self.iterations = iterations
+        self.realPINHash = realPINHash
+        self.decoyPINHash = decoyPINHash
+    }
+}
+
 /// Coordinates Vault unlock/lock lifecycle, salted PBKDF2 PIN auth, Duress/Decoy PIN routing,
 /// exponential failed-PIN backoff, and configurable auto-lock timeout.
 public actor VaultSessionManager {
     public static let defaultMaxFreeAttempts: Int = 3
+    public static let defaultPINAccount: String = "vault-pin-record-v1"
     private static let backoffSchedule: [TimeInterval] = [5, 15, 30, 60, 300]
 
     private let biometrics: any BiometricAuthenticating
     private let now: @Sendable () -> Date
     private let crypto: any VaultCryptoProviding
-    private let pinSalt: Data
-    private let pinIterations: Int
+    private let keychain: (any KeychainStoring)?
+    private let pinAccount: String
+    private var pinSalt: Data?
+    private var pinIterations: Int
     private var realPINHash: Data?
     private var decoyPINHash: Data?
     private var activeGrant: VaultAccessGrant?
@@ -22,23 +40,38 @@ public actor VaultSessionManager {
     public init(
         biometrics: any BiometricAuthenticating,
         crypto: any VaultCryptoProviding = PlatformVaultCrypto(),
+        keychain: (any KeychainStoring)? = nil,
+        pinAccount: String = VaultSessionManager.defaultPINAccount,
         pinSalt: Data? = nil,
         pinIterations: Int = PlatformVaultCrypto.defaultPBKDF2Iterations,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.biometrics = biometrics
         self.crypto = crypto
-        if let pinSalt, pinSalt.count >= PlatformVaultCrypto.minimumSaltBytes {
-            self.pinSalt = pinSalt
-        } else {
-            self.pinSalt = (try? crypto.randomBytes(count: 32)) ?? Data(repeating: 0xA7, count: 32)
-        }
-        self.pinIterations = max(pinIterations, 10_000)
+        self.keychain = keychain
+        self.pinAccount = pinAccount
         self.now = now
+
+        if let keychain,
+           let raw = try? keychain.loadRootKey(account: pinAccount),
+           let record = try? JSONDecoder().decode(VaultPINRecord.self, from: raw),
+           record.salt.count >= PlatformVaultCrypto.minimumSaltBytes {
+            self.pinSalt = record.salt
+            self.pinIterations = max(record.iterations, 10_000)
+            self.realPINHash = record.realPINHash
+            self.decoyPINHash = record.decoyPINHash
+        } else {
+            if let pinSalt, pinSalt.count >= PlatformVaultCrypto.minimumSaltBytes {
+                self.pinSalt = pinSalt
+            } else {
+                self.pinSalt = try? crypto.randomBytes(count: 32)
+            }
+            self.pinIterations = max(pinIterations, 10_000)
+        }
     }
 
     public var currentSalt: Data {
-        pinSalt
+        pinSalt ?? Data()
     }
 
     public var currentGrant: VaultAccessGrant? {
@@ -62,20 +95,41 @@ public actor VaultSessionManager {
     }
 
     public func configurePINs(realPIN: String, decoyPIN: String? = nil) throws {
-        self.realPINHash = try crypto.derivePasswordKey(
+        let salt: Data
+        if let existingSalt = pinSalt, existingSalt.count >= PlatformVaultCrypto.minimumSaltBytes {
+            salt = existingSalt
+        } else {
+            let generated = try crypto.randomBytes(count: 32)
+            pinSalt = generated
+            salt = generated
+        }
+        let realHash = try crypto.derivePasswordKey(
             password: "real|\(realPIN)",
-            salt: pinSalt,
+            salt: salt,
             iterations: pinIterations
         )
+        let decoyHash: Data?
         if let decoyPIN, !decoyPIN.isEmpty, decoyPIN != realPIN {
-            self.decoyPINHash = try crypto.derivePasswordKey(
+            decoyHash = try crypto.derivePasswordKey(
                 password: "decoy|\(decoyPIN)",
-                salt: pinSalt,
+                salt: salt,
                 iterations: pinIterations
             )
         } else {
-            self.decoyPINHash = nil
+            decoyHash = nil
         }
+        if let keychain {
+            let record = VaultPINRecord(
+                salt: salt,
+                iterations: pinIterations,
+                realPINHash: realHash,
+                decoyPINHash: decoyHash
+            )
+            let encoded = try JSONEncoder().encode(record)
+            try keychain.saveRootKey(encoded, account: pinAccount, requireBiometry: false)
+        }
+        self.realPINHash = realHash
+        self.decoyPINHash = decoyHash
         failedAttempts = 0
         lockoutUntil = nil
     }
@@ -117,6 +171,9 @@ public actor VaultSessionManager {
     }
 
     public func unlockWithPIN(_ pin: String) throws -> VaultAuthOutcome {
+        guard let salt = pinSalt, realPINHash != nil else {
+            return .denied
+        }
         let currentTime = now()
         if let lockoutUntil, currentTime < lockoutUntil {
             let remaining = lockoutUntil.timeIntervalSince(currentTime)
@@ -125,7 +182,7 @@ public actor VaultSessionManager {
 
         let realCandidate = try crypto.derivePasswordKey(
             password: "real|\(pin)",
-            salt: pinSalt,
+            salt: salt,
             iterations: pinIterations
         )
         if let realPINHash, constantTimeEquals(realCandidate, realPINHash) {
@@ -138,7 +195,7 @@ public actor VaultSessionManager {
 
         let decoyCandidate = try crypto.derivePasswordKey(
             password: "decoy|\(pin)",
-            salt: pinSalt,
+            salt: salt,
             iterations: pinIterations
         )
         if let decoyPINHash, constantTimeEquals(decoyCandidate, decoyPINHash) {

@@ -34,11 +34,11 @@
 ### Notes, Tasks & Editor
 - **Dual-Boundary Note Model (`CoreStorage`):** Separate `.main` and `.vault` boundaries with folders, tags, pinning, OCR text, self-destruct timers (`1h`, `24h`, `7d`), paper tints (`defaultPaper`, `warmCream`, `mint`, `sky`, `oledBlack`, `proRoseGold`), and soft-delete / 30-day trash support.
 - **Standalone Quick Tasks:** Checklists with completion state, due dates, and recurrence rules (`FeatureTasks`).
-- **Home Workspace (`FeatureHome`):** Horizontal folder pills (`All`, `Pinned`, `Personal`, `Work`), `Notes | Tasks` segmented switch, Grid/List toggle, floating `+` button, Settings access, and pull-down Secret Vault trigger.
+- **Home Workspace (`FeatureHome`):** Horizontal quick filter pills (`All`, `Pinned`, `Personal`, `Work` — tag/pin filters; custom folder CRUD UI planned), `Notes | Tasks` segmented switch, Grid/List toggle, floating `+` button, Settings access, and pull-down Secret Vault trigger.
 - **Distraction-Free Editor (`FeatureEditor`):** Title and body editing, keyboard toolbar with checklist insertion, In-Note Find (`↑`/`↓` match stepping with wrap-around and live counter), and one-tap `✦ AI` summarization.
 - **3-Screen Onboarding (`FeatureOnboarding`):** Clean intro showcasing AuPiDoX branding and zero-account privacy guarantee.
 - **Multi-Language Localization:** String Catalog (`Localizable.xcstrings`) with `en`, `es`, `ar` (RTL), `hi`, `fr`, and `de`.
-- **Widgets (`MiVaultNotesWidgets`):** Zero-`Core*` extension reading only sanitized `widget_snapshot.json` from the shared App Group—strictly excluding all `.vault` notes.
+- **Widgets (`MiVaultNotesWidgets`):** Zero-`Core*` WidgetKit extension (`QuickNotesWidget`, `QuickNotesTimelineProvider`, `@main AuPiDoXWidgetBundle`) reading only sanitized `widget_snapshot.json` from `group.com.aupidox.shared`—strictly excluding all `.vault` notes.
 
 ### Dual-Boundary Search (`CoreSearch`)
 - **Main Search (`MainSearchService`):** Searches unlocked (`.main`) notes only using token/FTS scoring blended with on-device semantic similarity. Holds zero references to `VaultDatabase` or `VaultAccessGrant`.

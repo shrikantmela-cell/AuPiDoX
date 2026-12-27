@@ -22,21 +22,35 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
     private let storageURL: URL?
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    private let loadError: String?
 
     public init(storageURL: URL? = nil) {
         self.storageURL = storageURL
-        if let storageURL,
-           let data = try? Data(contentsOf: storageURL),
-           let decoded = try? JSONDecoder().decode(MainDatabaseSnapshot.self, from: data) {
-            self.notes = decoded.notes
-            self.semanticVectors = decoded.semanticVectors
-            self.folders = decoded.folders
-            self.tasks = decoded.tasks
-            self.versions = decoded.versions
+        var detectedError: String?
+        if let storageURL, FileManager.default.fileExists(atPath: storageURL.path) {
+            do {
+                let data = try Data(contentsOf: storageURL)
+                let decoded = try JSONDecoder().decode(MainDatabaseSnapshot.self, from: data)
+                self.notes = decoded.notes
+                self.semanticVectors = decoded.semanticVectors
+                self.folders = decoded.folders
+                self.tasks = decoded.tasks
+                self.versions = decoded.versions
+            } catch {
+                detectedError = "Stored notes database could not be read: \(error.localizedDescription)"
+            }
         }
+        self.loadError = detectedError
+    }
+
+    public var persistenceLoadError: String? {
+        loadError
     }
 
     private func persist() throws {
+        if let loadError {
+            throw CoreStorageError.databaseError(loadError)
+        }
         guard let storageURL else { return }
         let directory = storageURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -56,25 +70,46 @@ public actor MainDatabase: MainNoteStoring, MainSearchableStore {
     }
 
     public func saveNote(_ note: Note) async throws {
+        if let loadError {
+            throw CoreStorageError.databaseError(loadError)
+        }
         guard note.boundary == .main else {
             throw CoreStorageError.invalidBoundary(expected: .main, actual: note.boundary)
         }
+        let previous = notes[note.id]
         notes[note.id] = note
-        try persist()
+        do {
+            try persist()
+        } catch {
+            notes[note.id] = previous
+            throw error
+        }
     }
 
     public func saveSemanticVector(_ vector: [Double], for noteID: UUID) async throws {
         guard notes[noteID] != nil else { return }
+        let previous = semanticVectors[noteID]
         semanticVectors[noteID] = vector
-        try persist()
+        do {
+            try persist()
+        } catch {
+            semanticVectors[noteID] = previous
+            throw error
+        }
     }
 
     public func fetchNote(id: UUID) async throws -> Note? {
-        notes[id]
+        if let loadError {
+            throw CoreStorageError.databaseError(loadError)
+        }
+        return notes[id]
     }
 
     public func fetchAllNotes(includeDeleted: Bool = false) async throws -> [Note] {
-        notes.values
+        if let loadError {
+            throw CoreStorageError.databaseError(loadError)
+        }
+        return notes.values
             .filter { includeDeleted || $0.deletedAt == nil }
             .sorted { $0.updatedAt > $1.updatedAt }
     }
@@ -225,6 +260,7 @@ public actor VaultDatabase: VaultSearchableStore {
     private let storageURL: URL?
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    private let loadError: String?
 
     public init(
         crypto: any VaultCryptoProviding = PlatformVaultCrypto(),
@@ -236,14 +272,27 @@ public actor VaultDatabase: VaultSearchableStore {
         self.sessionManager = sessionManager
         self.rootKey = rootKey
         self.storageURL = storageURL
-        if let storageURL,
-           let data = try? Data(contentsOf: storageURL),
-           let decoded = try? JSONDecoder().decode([UUID: Data].self, from: data) {
-            self.encryptedBlobs = decoded
+        var detectedError: String?
+        if let storageURL, FileManager.default.fileExists(atPath: storageURL.path) {
+            do {
+                let data = try Data(contentsOf: storageURL)
+                let decoded = try JSONDecoder().decode([UUID: Data].self, from: data)
+                self.encryptedBlobs = decoded
+            } catch {
+                detectedError = "Encrypted Vault store could not be read: \(error.localizedDescription)"
+            }
         }
+        self.loadError = detectedError
+    }
+
+    public var persistenceLoadError: String? {
+        loadError
     }
 
     private func persist() throws {
+        if let loadError {
+            throw CoreStorageError.databaseError(loadError)
+        }
         guard let storageURL else { return }
         let directory = storageURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -256,6 +305,9 @@ public actor VaultDatabase: VaultSearchableStore {
     }
 
     public func saveEncryptedNote(_ note: Note, grant: VaultAccessGrant) async throws {
+        if let loadError {
+            throw CoreStorageError.databaseError(loadError)
+        }
         guard await sessionManager.validate(grant) else { throw CoreSecurityError.invalidGrant }
         guard !grant.isDecoy else { return }
         var vaultNote = note
@@ -267,11 +319,20 @@ public actor VaultDatabase: VaultSearchableStore {
             info: Data("vault-note-v1".utf8)
         )
         let aad = Data("\(vaultNote.id.uuidString)|vault".utf8)
+        let previous = encryptedBlobs[vaultNote.id]
         encryptedBlobs[vaultNote.id] = try crypto.seal(plaintext, key: noteKey, associatedData: aad)
-        try persist()
+        do {
+            try persist()
+        } catch {
+            encryptedBlobs[vaultNote.id] = previous
+            throw error
+        }
     }
 
     public func fetchDecryptedNotes(grant: VaultAccessGrant) async throws -> [Note] {
+        if let loadError {
+            throw CoreStorageError.databaseError(loadError)
+        }
         guard await sessionManager.validate(grant) else { throw CoreSecurityError.invalidGrant }
         if grant.isDecoy {
             // Decoy PIN opens an empty/benign alternate view without disclosing real vault records.

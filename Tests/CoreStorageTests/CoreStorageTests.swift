@@ -114,4 +114,36 @@ final class CoreStorageTests: XCTestCase {
         XCTAssertEqual(decoded.recentTitles, ["Travel Plan"])
         XCTAssertEqual(decoded.openTaskCount, 1)
     }
+
+    func testCorruptDatabaseIsNotSilentlyOverwritten() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("aupidox-corrupt-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+
+        let mainURL = tempDir.appendingPathComponent("main.json")
+        let sentinelBytes = Data("not-valid-json".utf8)
+        try sentinelBytes.write(to: mainURL)
+
+        let db = MainDatabase(storageURL: mainURL)
+        let loadErr = await db.persistenceLoadError
+        XCTAssertNotNil(loadErr)
+
+        do {
+            _ = try await db.fetchAllNotes(includeDeleted: false)
+            XCTFail("Expected fetchAllNotes to throw on corrupt database")
+        } catch {
+            // Expected fail-closed behavior.
+        }
+
+        do {
+            try await db.saveNote(Note(title: "New", body: "Should not overwrite"))
+            XCTFail("Expected saveNote to throw on corrupt database")
+        } catch {
+            // Expected fail-closed behavior.
+        }
+
+        let afterBytes = try Data(contentsOf: mainURL)
+        XCTAssertEqual(afterBytes, sentinelBytes)
+    }
 }
