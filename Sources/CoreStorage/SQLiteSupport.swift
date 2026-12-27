@@ -38,7 +38,6 @@ internal enum SQLiteSupport {
                 ofItemAtPath: path
             )
         }
-        _ = NSFileProtectionComplete
         #endif
     }
 
