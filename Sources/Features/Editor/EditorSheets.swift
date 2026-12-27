@@ -111,17 +111,33 @@ struct EditorSnapshotsSheet: View {
     }
 }
 
-struct EditorCaptureSheet: View {
-    enum Mode { case voice, scan }
+public struct EditorCaptureSheet: View {
+    public enum Mode: Int, Identifiable, Sendable {
+        case voice = 1
+        case scan = 2
+
+        public var id: Int { rawValue }
+    }
+
     @Environment(\.dismiss) private var dismiss
-    let mode: Mode
-    let onInsertUnlocked: (String, String) -> Void
-    let onSaveToVault: (String, String) -> Void
+    public let mode: Mode
+    public let onInsertUnlocked: (String, String) -> Void
+    public let onSaveToVault: (String, String) -> Void
     @State private var inputText = ""
     @State private var sensitiveDetected = false
     private let assistant = LocalAIAssistant()
 
-    var body: some View {
+    public init(
+        mode: Mode,
+        onInsertUnlocked: @escaping (String, String) -> Void,
+        onSaveToVault: @escaping (String, String) -> Void
+    ) {
+        self.mode = mode
+        self.onInsertUnlocked = onInsertUnlocked
+        self.onSaveToVault = onSaveToVault
+    }
+
+    public var body: some View {
         NavigationStack {
             Form {
                 Section(mode == .voice ? "Voice Transcript" : "Scanned OCR Text") {

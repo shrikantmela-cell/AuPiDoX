@@ -346,12 +346,3 @@ struct AuPiDoXApp: App {
         try? await widgetSnapshotStore.writeToAppGroup(from: allNotes, tasks: allTasks)
     }
 }
-
-extension EditorCaptureSheet.Mode: Identifiable {
-    public var id: Int {
-        switch self {
-        case .voice: return 1
-        case .scan: return 2
-        }
-    }
-}
