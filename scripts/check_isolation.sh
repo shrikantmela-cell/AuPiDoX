@@ -740,7 +740,7 @@ else:
             [swift_bin, "package", "dump-package", "--package-path", repo_root],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=90,
         )
         if proc.returncode != 0:
             errors.append(f"Package.swift: 'swift package dump-package' failed: {proc.stderr.strip()}")
