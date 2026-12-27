@@ -142,12 +142,12 @@ public struct EditorView: View {
                 }
             } label: {
                 Image(systemName: selfDestruct == nil ? "flame" : "flame.fill")
-                    .foregroundStyle(selfDestruct == nil ? .secondary : .orange)
+                    .foregroundStyle(selfDestruct == nil ? Color.secondary : Color.orange)
             }
             .accessibilityLabel("Self-Destruct expires timer")
             Button { isPinned.toggle() } label: {
                 Image(systemName: isPinned ? "pin.fill" : "pin")
-                    .foregroundStyle(isPinned ? MiTheme.brandGold : .secondary)
+                    .foregroundStyle(isPinned ? MiTheme.brandGold : Color.secondary)
             }
             .accessibilityLabel(isPinned ? "Unpin Note" : "Pin Note")
         }
@@ -181,7 +181,10 @@ public struct EditorView: View {
                 ForEach(wikiSuggestions) { hit in
                     Button("WikiLink [[\(hit.title)]]") {
                         if let range = bodyText.range(of: "[[", options: .backwards) {
-                            bodyText.replaceSubrange(range..<bodyText.endIndex, with: "[[\(hit.title)]]")
+                            bodyText.replaceSubrange(
+                                range.lowerBound..<bodyText.endIndex,
+                                with: "[[\(hit.title)]]"
+                            )
                         }
                         wikiSuggestions = []
                     }
