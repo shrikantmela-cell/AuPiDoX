@@ -22,21 +22,24 @@ public struct VaultView: View {
     private let sessionManager: VaultSessionManager
     private let vaultDB: VaultDatabase
     private let vaultSearch: EphemeralVaultSearchService
+    private let clipboardGuard: ClipboardGuard?
 
     public init(
         sessionManager: VaultSessionManager,
         vaultDB: VaultDatabase,
-        vaultSearch: EphemeralVaultSearchService
+        vaultSearch: EphemeralVaultSearchService,
+        clipboardGuard: ClipboardGuard? = nil
     ) {
         self.sessionManager = sessionManager
         self.vaultDB = vaultDB
         self.vaultSearch = vaultSearch
+        self.clipboardGuard = clipboardGuard
     }
 
     public var body: some View {
         NavigationStack {
             Group {
-                if let grant = activeGrant {
+                if let grant = activeGrant, grant.isValid {
                     unlockedVaultBody(grant: grant)
                 } else if isSetupRequired {
                     setupVaultBody
@@ -45,9 +48,12 @@ public struct VaultView: View {
                 }
             }
             .navigationTitle("Secret Vault")
-            .task {
-                isSetupRequired = !(await sessionManager.hasConfiguredPINs)
-                canUseBiometrics = await sessionManager.canUseBiometrics
+            .onAppear {
+                isSetupRequired = !sessionManager.hasConfiguredPIN
+                canUseBiometrics = sessionManager.canUseBiometrics
+            }
+            .onDisappear {
+                lockVault()
             }
         }
     }
@@ -68,18 +74,22 @@ public struct VaultView: View {
             SecureField("New Vault PIN (min 4 digits)", text: $pinInput)
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 260)
+                .accessibilityLabel("New Vault PIN")
             SecureField("Confirm Vault PIN", text: $confirmPinInput)
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 260)
+                .accessibilityLabel("Confirm Vault PIN")
             SecureField("Optional Decoy PIN", text: $decoyPinInput)
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 260)
+                .accessibilityLabel("Optional Decoy PIN")
             if let statusMessage {
                 Text(statusMessage).font(.caption).foregroundStyle(.red)
             }
-            Button("Create & Unlock Vault") { Task { await createVaultPIN() } }
+            Button("Create & Unlock Vault") { createVaultPIN() }
                 .buttonStyle(.borderedProminent)
                 .tint(MiTheme.royalNavy)
+                .accessibilityLabel("Create and Unlock Vault")
         }
         .padding()
     }
@@ -90,40 +100,55 @@ public struct VaultView: View {
                 .font(.largeTitle)
                 .foregroundStyle(MiTheme.royalNavy)
             Text("Secret Vault Locked").font(.headline)
+            Text("Pull down past the threshold on Home or enter your PIN to unlock.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .accessibilityLabel("Pull down threshold or enter PIN to unlock")
             SecureField("Enter Vault PIN", text: $pinInput)
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 240)
+                .accessibilityLabel("Enter Vault PIN")
             if let statusMessage {
                 Text(statusMessage).font(.caption).foregroundStyle(.red).multilineTextAlignment(.center)
             }
             Button("Unlock") {
                 let pin = pinInput
                 pinInput = ""
-                Task { await unlockWithPIN(pin) }
+                unlockWithPIN(pin)
             }
             .buttonStyle(.borderedProminent)
             .tint(MiTheme.royalNavy)
+            .accessibilityLabel("Unlock Secret Vault")
 
             if canUseBiometrics {
                 Button { Task { await unlockWithBiometrics() } } label: {
                     Label("Unlock with Face ID", systemImage: "faceid")
                 }
                 .buttonStyle(.bordered)
+                .accessibilityLabel("Unlock with Face ID")
             }
         }
         .padding()
     }
 
     private func unlockedVaultBody(grant: VaultAccessGrant) -> some View {
-        UnlockedVaultListView(results: results) { offsets in
-            let ids = offsets.map { results[$0].id }
-            Task {
-                for id in ids { try? await vaultDB.deleteEncryptedNote(id: id, grant: grant) }
-                await refreshVault(grant: grant)
+        UnlockedVaultListView(
+            results: results,
+            onCopySnippet: { text in
+                clipboardGuard?.copySensitive(text, expiresAfter: 30)
+                statusMessage = "Copied securely (auto-clears in 30s)."
+            },
+            onDelete: { offsets in
+                let ids = offsets.map { results[$0].id }
+                Task {
+                    for id in ids { try? await vaultDB.deleteVaultNote(id: id, grant: grant) }
+                    await refreshVault(grant: grant)
+                }
             }
-        }
-        .searchable(text: $vaultQuery, prompt: "Search Secret Vault...")
-        .onChange(of: vaultQuery) { Task { await runVaultSearch(grant: grant) } }
+        )
+        .searchable(text: $vaultQuery, prompt: "VaultSearch Secret Vault...")
+        .onChange(of: vaultQuery) { runVaultSearch(grant: grant) }
         .toolbar { unlockedToolbar }
         .sheet(isPresented: $showNewNoteSheet) {
             NewVaultNoteSheet(title: $newNoteTitle, bodyText: $newNoteBody) {
@@ -136,7 +161,7 @@ public struct VaultView: View {
     @ToolbarContentBuilder
     private var unlockedToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Button("Lock") { Task { await lockVault() } }
+            Button("Lock") { lockVault() }
                 .accessibilityLabel("Lock Secret Vault")
         }
         ToolbarItem(placement: .topBarTrailing) {
@@ -154,22 +179,22 @@ public struct VaultView: View {
     private func sealNewNote(grant: VaultAccessGrant) async {
         let note = Note(title: newNoteTitle, body: newNoteBody, boundary: .vault)
         do {
-            try await vaultDB.saveEncryptedNote(note, grant: grant)
+            try await vaultDB.saveVaultNote(note, grant: grant)
             await refreshVault(grant: grant)
             showNewNoteSheet = false
         } catch { statusMessage = "Failed to encrypt note." }
     }
 
-    private func lockVault() async {
-        await vaultSearch.purgeAndZeroize()
-        await sessionManager.lock()
+    private func lockVault() {
+        vaultSearch.purgeAndZeroize()
+        sessionManager.lock()
         activeGrant = nil
         vaultQuery = ""
         results = []
         statusMessage = nil
     }
 
-    private func createVaultPIN() async {
+    private func createVaultPIN() {
         guard pinInput.count >= 4 else {
             statusMessage = "PIN must be at least 4 characters."
             return
@@ -184,51 +209,54 @@ public struct VaultView: View {
         confirmPinInput = ""
         decoyPinInput = ""
         do {
-            try await sessionManager.configurePINs(realPIN: real, decoyPIN: decoy)
+            try sessionManager.configurePINs(realPIN: real, decoyPIN: decoy)
             isSetupRequired = false
-            await unlockWithPIN(real)
+            unlockWithPIN(real)
         } catch { statusMessage = "Unable to configure Vault PIN." }
     }
 
-    private func unlockWithPIN(_ pin: String) async {
-        do {
-            let outcome = try await sessionManager.unlockWithPIN(pin)
-            switch outcome {
-            case .realVault(let grant), .decoyVault(let grant):
-                activeGrant = grant
-                statusMessage = nil
-                await refreshVault(grant: grant)
-            case .rateLimited(let retryAfter):
-                statusMessage = "Too many attempts. Try again in \(Int(ceil(retryAfter)))s."
-            case .denied:
+    private func unlockWithPIN(_ pin: String) {
+        let result = sessionManager.unlockWithPINEnforcingBackoff(pin)
+        switch result.outcome {
+        case .realVault(let grant), .decoyVault(let grant):
+            activeGrant = grant
+            statusMessage = nil
+            Task { await refreshVault(grant: grant) }
+        case .denied:
+            if result.retryAfter > 0 {
+                statusMessage = "Too many attempts. Try again in \(Int(ceil(result.retryAfter)))s."
+            } else {
                 statusMessage = "Incorrect Vault PIN."
             }
-        } catch { statusMessage = "Unable to unlock Vault." }
+        }
     }
 
     private func unlockWithBiometrics() async {
-        do {
-            let grant = try await sessionManager.unlockWithBiometrics()
+        let outcome = await sessionManager.unlockWithBiometrics()
+        switch outcome {
+        case .realVault(let grant), .decoyVault(let grant):
             activeGrant = grant
             statusMessage = nil
             await refreshVault(grant: grant)
-        } catch { statusMessage = "Biometric unlock failed." }
+        case .denied:
+            statusMessage = "Biometric unlock failed."
+        }
     }
 
     private func refreshVault(grant: VaultAccessGrant) async {
         do {
             let loaded = try await vaultDB.fetchDecryptedNotes(grant: grant)
-            await vaultSearch.rebuildIndex(from: loaded, grant: grant)
-            await runVaultSearch(grant: grant)
+            vaultSearch.rebuildIndex(from: loaded, grant: grant)
+            runVaultSearch(grant: grant)
         } catch { statusMessage = "Unable to decrypt Vault notes." }
     }
 
-    private func runVaultSearch(grant: VaultAccessGrant) async {
-        do {
-            results = try await vaultSearch.search(query: vaultQuery, grant: grant)
-        } catch {
+    private func runVaultSearch(grant: VaultAccessGrant) {
+        guard grant.isValid else {
             results = []
             statusMessage = "Vault search session expired."
+            return
         }
+        results = vaultSearch.search(query: vaultQuery, grant: grant)
     }
 }

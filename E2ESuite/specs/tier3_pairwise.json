@@ -1,0 +1,1142 @@
+[
+  {
+    "id": "T3-PW-01",
+    "tier": 3,
+    "title": "Move-to-Vault + Main Search + FTS5/Vector Atomic Purge",
+    "feature_ids": [
+      "F6",
+      "F19",
+      "F28"
+    ],
+    "edge_case_ids": [
+      "E1",
+      "E2"
+    ],
+    "given": "Unlocked note 'Brokerage Routing 9182' is indexed in MainDatabase FTS5 and semantic_embeddings.",
+    "when": "User swipes left -> Move to Vault and authenticates with VaultAccessGrant.",
+    "then_assertions": [
+      "Note encrypts into VaultDatabase via AES-256-GCM",
+      "FTS5 row, semantic vector, and MainDatabase row purge atomically with secure_delete=ON; Main Search returns 0 hits"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreStorage.NoteMover",
+    "probe_id": "swift_note_mover_purge",
+    "probe_params": {
+      "pair": [
+        "F6",
+        "F19",
+        "F28"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-02",
+    "tier": 3,
+    "title": "AI Pill Rewrite + Mandatory Pre-AI Version Time-Machine Snapshot",
+    "feature_ids": [
+      "F29",
+      "F18"
+    ],
+    "edge_case_ids": [
+      "E8"
+    ],
+    "given": "Note 'Executive Summary' has original text and 1 existing snapshot.",
+    "when": "User invokes AI Pill -> Summarize (3 bullets), previews, and taps Apply.",
+    "then_assertions": [
+      "Pre-AI Version Snapshot is created automatically before replacing text",
+      "Restoring snapshot recovers original 'Executive Summary' text verbatim"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreAI.TextActions",
+    "probe_id": "swift_ai_pill_preview_snapshot",
+    "probe_params": {
+      "pair": [
+        "F29",
+        "F18"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-03",
+    "tier": 3,
+    "title": "Vault Unlock + Clipboard Guard 30s + Auto-Lock Purge",
+    "feature_ids": [
+      "F20",
+      "F24",
+      "F25"
+    ],
+    "edge_case_ids": [
+      "E3",
+      "E5"
+    ],
+    "given": "User unlocks Vault, copies 'API_SECRET_7741', and hits 30s Auto-Lock timeout.",
+    "when": "Vault locks and 30s ClipboardGuard timer fires with unchanged changeCount.",
+    "then_assertions": [
+      "VaultSearch RAM index zeroizes on lock",
+      "Clipboard clears after 30s only if changeCount matches"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSecurity.ClipboardGuard",
+    "probe_id": "swift_clipboard_guard",
+    "probe_params": {
+      "pair": [
+        "F20",
+        "F24",
+        "F25"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-04",
+    "tier": 3,
+    "title": "Sensitive Document OCR + Direct Secret Vault Save Bypassing MainStore",
+    "feature_ids": [
+      "F30",
+      "F19",
+      "F22"
+    ],
+    "edge_case_ids": [
+      "E10"
+    ],
+    "given": "Scanned image OCR detects Luhn-valid payment card and passport MRZ.",
+    "when": "User taps 'Save directly to Secret Vault?' and unlocks Vault.",
+    "then_assertions": [
+      "Writes encrypted blob straight into VaultDatabase",
+      "MainDatabase, FTS5, semantic_embeddings, and Recent Search never see the scanned text"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreAI.DocumentOCR",
+    "probe_id": "swift_ocr_sensitive_doc_vault_save",
+    "probe_params": {
+      "pair": [
+        "F30",
+        "F19",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-05",
+    "tier": 3,
+    "title": "StoreKit Pro Expiry + Free Forever Core Data Retention",
+    "feature_ids": [
+      "F34",
+      "F35",
+      "F18"
+    ],
+    "edge_case_ids": [
+      "E13"
+    ],
+    "given": "Pro user has 40 standard notes, 8 Vault notes, and Version History; Annual subscription expires.",
+    "when": "MonetizationManaging updates currentEntitlement to .free.",
+    "then_assertions": [
+      "Pro Sync/BYOK/extended history lock gracefully",
+      "All 40 standard notes, 8 Vault notes, Search, and .vaultbackup/.zip Export stay 100% accessible"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreMonetization.MonetizationManaging",
+    "probe_id": "swift_storekit_entitlement_and_free_core",
+    "probe_params": {
+      "pair": [
+        "F34",
+        "F35",
+        "F18"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-06",
+    "tier": 3,
+    "title": "Self-Destruct TTL Expiry + 30-Day Trash Bypass + Search Purge",
+    "feature_ids": [
+      "F15",
+      "F18",
+      "F19"
+    ],
+    "edge_case_ids": [
+      "E6"
+    ],
+    "given": "Unlocked 1h self-destruct note 'OneTimeToken_332' expires while app is terminated.",
+    "when": "App cold launches and runs expiration sweep before rendering Home.",
+    "then_assertions": [
+      "Note shreds permanently bypassing Trash",
+      "Main Search and Trash both return 0 occurrences"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreStorage.SelfDestruct",
+    "probe_id": "swift_self_destruct_ttl",
+    "probe_params": {
+      "pair": [
+        "F15",
+        "F18",
+        "F19"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-07",
+    "tier": 3,
+    "title": "Bidirectional [[WikiLinks]] + Secret Vault Isolation Boundary",
+    "feature_ids": [
+      "F14",
+      "F22",
+      "F19"
+    ],
+    "edge_case_ids": [
+      "E15"
+    ],
+    "given": "MainStore has 'Release Plan'; VaultStore has 'Release Secret Keys'.",
+    "when": "User types '[[Release' in an unlocked note and also types '[[Release Secret Keys]]' manually.",
+    "then_assertions": [
+      "Autocomplete lists only 'Release Plan'",
+      "Manual '[[Release Secret Keys]]' stays unresolved and never opens Vault note"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSearch.WikiLinks",
+    "probe_id": "swift_wikilinks_isolation",
+    "probe_params": {
+      "pair": [
+        "F14",
+        "F22",
+        "F19"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-08",
+    "tier": 3,
+    "title": "Duress PIN + Ephemeral Vault Search Isolation",
+    "feature_ids": [
+      "F22",
+      "F20"
+    ],
+    "edge_case_ids": [
+      "E4"
+    ],
+    "given": "Real Vault holds 'MasterRecovery_XYZ'; Decoy Vault holds 'Grocery Idea'.",
+    "when": "User enters Duress PIN and searches 'MasterRecovery_XYZ' in Vault Search.",
+    "then_assertions": [
+      "EphemeralVaultSearchService indexes only Decoy notes",
+      "Returns 0 results for 'MasterRecovery_XYZ' with zero visual tip-off"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSecurity.VaultSessionManager",
+    "probe_id": "swift_vault_session_and_duress",
+    "probe_params": {
+      "pair": [
+        "F22",
+        "F20"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-09",
+    "tier": 3,
+    "title": "Pull-Down Secret Vault + App Switcher Privacy Blur",
+    "feature_ids": [
+      "F7",
+      "F23",
+      "F25"
+    ],
+    "edge_case_ids": [
+      "E3",
+      "E7"
+    ],
+    "given": "User pulls down Home list, unlocks Vault, and opens a Vault note.",
+    "when": "App transitions .active -> .inactive -> .background.",
+    "then_assertions": [
+      "PrivacyOverlayView mounts immediately on .inactive",
+      "Immediate Auto-Lock locks Vault and purges RAM index before snapshot"
+    ],
+    "probe_kind": "ui_xcuitest_contract",
+    "probe_target": "Sources/App",
+    "probe_id": "ui_vault_privacy_blur_contract",
+    "probe_params": {
+      "required_ui_tokens": [
+        "scenePhase",
+        "Privacy",
+        "Vault"
+      ],
+      "required_uitest_tokens": [
+        "Vault"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-10",
+    "tier": 3,
+    "title": "WidgetKit + AppIntents + Secret Vault Zero-Exposure",
+    "feature_ids": [
+      "F33",
+      "F22",
+      "F19"
+    ],
+    "edge_case_ids": [
+      "E1"
+    ],
+    "given": "VaultStore contains secret tasks and notes; MainStore has 2 unlocked tasks.",
+    "when": "WidgetSnapshotStore updates widget_snapshot.json and AppIntent 'Quick Note' runs.",
+    "then_assertions": [
+      "AuPiDoXWidgets links zero Core* modules and reads only widget_snapshot.json",
+      "Zero Vault titles, counts, or tokens appear in widget_snapshot.json"
+    ],
+    "probe_kind": "static_compliance",
+    "probe_target": "Sources/Widgets",
+    "probe_id": "source_isolation_audit",
+    "probe_params": {
+      "scope": "widgets",
+      "pair": [
+        "F33",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-11",
+    "tier": 3,
+    "title": "Gentle Daily Digest + Secret Vault Task Exclusion",
+    "feature_ids": [
+      "F31",
+      "F16",
+      "F22"
+    ],
+    "edge_case_ids": [
+      "E1"
+    ],
+    "given": "MainStore has 1 yesterday unchecked task; VaultStore has 3 private checklist items.",
+    "when": "Opt-in Daily Digest card builds on Home.",
+    "then_assertions": [
+      "Daily Digest shows only the 1 unlocked MainStore task",
+      "Zero Vault checklist items or reminders surface"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreAI.DailyDigest",
+    "probe_id": "swift_voice_structured_and_digest",
+    "probe_params": {
+      "pair": [
+        "F31",
+        "F16",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-12",
+    "tier": 3,
+    "title": ".vaultbackup Encrypted Export + Real vs Decoy Vault Separation",
+    "feature_ids": [
+      "F26",
+      "F22"
+    ],
+    "edge_case_ids": [
+      "E4",
+      "E11"
+    ],
+    "given": "Real Vault has 3 notes; Decoy Vault has 1 benign note.",
+    "when": "User exports .vaultbackup with passphrase and tests wrong password / 1-byte flip.",
+    "then_assertions": [
+      "Valid passphrase round-trips real Vault notes safely without leaking into MainStore",
+      "Wrong password or 1-byte flip fails GCM tag check atomically"
+    ],
+    "probe_kind": "sqlite_crypto",
+    "probe_target": "CoreStorage.Backup",
+    "probe_id": "vaultbackup_archive_roundtrip",
+    "probe_params": {
+      "pair": [
+        "F26",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-13",
+    "tier": 3,
+    "title": "Notes | Tasks Segmented Switch + AI Pill Extract Tasks",
+    "feature_ids": [
+      "F4",
+      "F16",
+      "F29"
+    ],
+    "edge_case_ids": [],
+    "given": "Unlocked note contains action paragraph 'Call bank and renew passport by Monday'.",
+    "when": "User taps AI Pill -> Extract Tasks -> Apply, then switches to Tasks segment.",
+    "then_assertions": [
+      "Tasks extracted via AI Pill are tracked cleanly without duplicating notes",
+      "Pre-AI snapshot is preserved on the source note"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreAI.TextActions",
+    "probe_id": "swift_ai_pill_preview_snapshot",
+    "probe_params": {
+      "pair": [
+        "F4",
+        "F16",
+        "F29"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-14",
+    "tier": 3,
+    "title": "RTL Arabic Localization + Swipe Gestures + Dynamic Type XXXL",
+    "feature_ids": [
+      "F10",
+      "F6",
+      "F1"
+    ],
+    "edge_case_ids": [
+      "E16"
+    ],
+    "given": "System locale is Arabic ('ar') with Accessibility XXXL text size.",
+    "when": "User swipes note cards and navigates folder pills on Home.",
+    "then_assertions": [
+      "Swipe directions and horizontal pills mirror cleanly RTL",
+      "Zero clipped labels or overlapping buttons occur"
+    ],
+    "probe_kind": "ui_xcuitest_contract",
+    "probe_target": "Sources/Features/Home",
+    "probe_id": "ui_widgets_accessibility_paywall_contract",
+    "probe_params": {
+      "required_ui_tokens": [
+        "layoutDirection",
+        "accessibilityLabel"
+      ],
+      "required_uitest_tokens": [
+        "Accessibility"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-15",
+    "tier": 3,
+    "title": "Voice-to-Structured-Note + Debounced Auto-Save + FTS5 Indexing",
+    "feature_ids": [
+      "F27",
+      "F17",
+      "F19"
+    ],
+    "edge_case_ids": [],
+    "given": "User long-presses '+' -> Voice Note offline.",
+    "when": "Transcript structures into Title + Bullet Summary + Checklist and auto-saves.",
+    "then_assertions": [
+      "Atomic SQLite transaction saves note and FTS5 row together",
+      "Main Search immediately finds keywords from the structured note"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreAI.VoiceToNote",
+    "probe_id": "swift_voice_structured_and_digest",
+    "probe_params": {
+      "pair": [
+        "F27",
+        "F17",
+        "F19"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-16",
+    "tier": 3,
+    "title": "Pro BYOK Cloud Connector + Strict Vault AI Guard",
+    "feature_ids": [
+      "F36",
+      "F32",
+      "F22"
+    ],
+    "edge_case_ids": [
+      "E9"
+    ],
+    "given": "Pro user enabled BYOK with explicit Guideline 5.1.2 consent.",
+    "when": "User invokes AI Pill inside unlocked standard note vs inside unlocked Vault note.",
+    "then_assertions": [
+      "Unlocked note passes SensitivityCheckedPayload(.unlocked)",
+      "Vault note is hard-blocked by SensitivityCheckedPayload(.vault)"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreAI.SensitivityCheckedPayload",
+    "probe_id": "swift_ai_sensitivity_guard_and_byok",
+    "probe_params": {
+      "pair": [
+        "F36",
+        "F32",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-17",
+    "tier": 3,
+    "title": "In-Note Find (Cmd+F) + Vault Note Isolation (Zero History Leak)",
+    "feature_ids": [
+      "F21",
+      "F20",
+      "F25"
+    ],
+    "edge_case_ids": [
+      "E12"
+    ],
+    "given": "User unlocks Vault, opens Vault note, and searches 'Passcode' via In-Note Find.",
+    "when": "User steps through matches and then locks Vault.",
+    "then_assertions": [
+      "In-Note Find steps cleanly with wrap-around counter",
+      "Zero In-Note Find queries persist to disk or Main Search history"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSearch.InNoteFinder",
+    "probe_id": "swift_in_note_finder",
+    "probe_params": {
+      "pair": [
+        "F21",
+        "F20",
+        "F25"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-18",
+    "tier": 3,
+    "title": "Floating + Long-Press Document Scan + Sensitive Vault Prompt",
+    "feature_ids": [
+      "F5",
+      "F30",
+      "F7"
+    ],
+    "edge_case_ids": [
+      "E10"
+    ],
+    "given": "User long-presses '+' -> Document Scan on an image containing an SSN/Card number.",
+    "when": "OCR triggers 'Save directly to Secret Vault?' and user authenticates Vault.",
+    "then_assertions": [
+      "Direct Vault write encrypts scan into VaultDatabase",
+      "MainDatabase never indexes the sensitive document"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreAI.DocumentOCR",
+    "probe_id": "swift_ocr_sensitive_doc_vault_save",
+    "probe_params": {
+      "pair": [
+        "F5",
+        "F30",
+        "F7"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-19",
+    "tier": 3,
+    "title": "Paper Tints + OLED Dark Mode + Pro Theme Entitlement Gate",
+    "feature_ids": [
+      "F12",
+      "F34",
+      "F36"
+    ],
+    "edge_case_ids": [
+      "E13"
+    ],
+    "given": "User switches between Warm Cream, OLED Black, and Pro Custom Tint before and after Pro expiry.",
+    "when": "Editor renders notes under both Free and Pro entitlements.",
+    "then_assertions": [
+      "Free tints remain always accessible",
+      "Pro expiry reverts Pro custom tint cleanly without locking note text"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreMonetization.MonetizationManaging",
+    "probe_id": "swift_storekit_entitlement_and_free_core",
+    "probe_params": {
+      "pair": [
+        "F12",
+        "F34",
+        "F36"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-20",
+    "tier": 3,
+    "title": "30-Day Trash Soft-Delete + Main Search Exclusion + Restore Re-Index",
+    "feature_ids": [
+      "F18",
+      "F19",
+      "F6"
+    ],
+    "edge_case_ids": [],
+    "given": "Unlocked note 'Quarterly OKRs' is indexed in Main Search.",
+    "when": "User swipes left -> Delete, queries Main Search, then restores from Recently Deleted.",
+    "then_assertions": [
+      "While trashed, Main Search returns 0 hits",
+      "Restoring from Trash re-indexes 'Quarterly OKRs' into FTS5"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreStorage.Trash",
+    "probe_id": "swift_version_time_machine_and_trash",
+    "probe_params": {
+      "pair": [
+        "F18",
+        "F19",
+        "F6"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-21",
+    "tier": 3,
+    "title": "Folder Pill Deletion + Main Search & Atomic Auto-Save Consistency",
+    "feature_ids": [
+      "F3",
+      "F17",
+      "F19"
+    ],
+    "edge_case_ids": [],
+    "given": "Folder 'Ideas' holds 3 unlocked notes indexed in FTS5.",
+    "when": "User deletes folder 'Ideas'.",
+    "then_assertions": [
+      "All 3 notes survive unassigned/Default without data loss",
+      "All 3 notes remain searchable in Main Search"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreStorage.MainNoteStoring",
+    "probe_id": "swift_autosave_and_atomic_write",
+    "probe_params": {
+      "pair": [
+        "F3",
+        "F17",
+        "F19"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-22",
+    "tier": 3,
+    "title": "Markdown/JSON .zip Export + 30-Day Trash + Secret Vault Exclusion",
+    "feature_ids": [
+      "F26",
+      "F18",
+      "F22"
+    ],
+    "edge_case_ids": [],
+    "given": "MainStore has active notes, trashed notes, and VaultStore has secret notes.",
+    "when": "User exports open Markdown + JSON .zip from Settings.",
+    "then_assertions": [
+      "Exported .zip contains active unlocked .md notes with YAML frontmatter + metadata.json",
+      "Secret Vault notes are strictly excluded by default"
+    ],
+    "probe_kind": "sqlite_crypto",
+    "probe_target": "CoreStorage.Export",
+    "probe_id": "markdown_zip_export_isolation",
+    "probe_params": {
+      "pair": [
+        "F26",
+        "F18",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-23",
+    "tier": 3,
+    "title": "Biometric Denial + PIN Fallback + Vault Auto-Lock Reset",
+    "feature_ids": [
+      "F7",
+      "F22",
+      "F25"
+    ],
+    "edge_case_ids": [
+      "E14"
+    ],
+    "given": "Face ID permission is denied (E14); Auto-Lock is set to 30s.",
+    "when": "User unlocks via Vault PIN, backgrounds app for 35s, and returns.",
+    "then_assertions": [
+      "Falls back smoothly to Vault PIN keypad on denial",
+      "35s elapsed triggers auto-lock and RAM purge on resume"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSecurity.VaultSessionManager",
+    "probe_id": "swift_vault_autolock_and_zeroizer",
+    "probe_params": {
+      "pair": [
+        "F7",
+        "F22",
+        "F25"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-24",
+    "tier": 3,
+    "title": "Contextual Formatting Bar Checklist + Tasks Sync + FTS5 Search",
+    "feature_ids": [
+      "F13",
+      "F16",
+      "F19"
+    ],
+    "edge_case_ids": [],
+    "given": "User inserts '- [ ] Renew passport' via Editor formatting bar checklist button.",
+    "when": "User queries 'Renew passport' in Main Search.",
+    "then_assertions": [
+      "FTS5 indexes checklist text cleanly",
+      "Main Search finds the note immediately"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSearch.MainSearchService",
+    "probe_id": "swift_dual_boundary_search",
+    "probe_params": {
+      "pair": [
+        "F13",
+        "F16",
+        "F19"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-25",
+    "tier": 3,
+    "title": "StoreKit 2 Paywall + Localization Catalog + Multi-Currency displayPrice",
+    "feature_ids": [
+      "F37",
+      "F35",
+      "F10"
+    ],
+    "edge_case_ids": [],
+    "given": "Device locale switches across en, es, ar, hi, fr, de and multi-currency StoreKit configs.",
+    "when": "Paywall loads products from StoreKitConfig.storekit.",
+    "then_assertions": [
+      "StoreKitConfig localizations + displayPrice + Localizable.xcstrings render without hardcoded '$' or TBD strings",
+      "Restore Purchases and Terms/Privacy links remain visible"
+    ],
+    "probe_kind": "static_compliance",
+    "probe_target": "StoreKitConfig.storekit",
+    "probe_id": "storekit_config_schema",
+    "probe_params": {
+      "pair": [
+        "F37",
+        "F35",
+        "F10"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-26",
+    "tier": 3,
+    "title": "Privacy Manifest + Info.plist + Source API Cross-Audit",
+    "feature_ids": [
+      "F38",
+      "F39",
+      "F23"
+    ],
+    "edge_case_ids": [],
+    "given": "Sources/ uses UserDefaults, FileTimestamp, DiskSpace, FaceID, Mic, Speech, Camera, Photos.",
+    "when": "Static compliance cross-audits PrivacyInfo.xcprivacy, Info.plist, and Sources/.",
+    "then_assertions": [
+      "PrivacyInfo.xcprivacy declares CA92.1, C617.1, DDA9.1, E174.1 (and 35F9.1 if uptime used)",
+      "Info.plist has all 5 purpose strings and ITSAppUsesNonExemptEncryption=false"
+    ],
+    "probe_kind": "static_compliance",
+    "probe_target": "PrivacyInfo.xcprivacy",
+    "probe_id": "privacy_manifest_schema",
+    "probe_params": {
+      "pair": [
+        "F38",
+        "F39",
+        "F23"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-27",
+    "tier": 3,
+    "title": "CI macos-15 Workflow + project.yml DAG + Package.swift Clean-Room",
+    "feature_ids": [
+      "F40",
+      "F33",
+      "F32"
+    ],
+    "edge_case_ids": [],
+    "given": "Repository build manifests and CI workflow are audited together.",
+    "when": "Static compliance validates Package.swift, project.yml, and .github/workflows/ios-ci.yml.",
+    "then_assertions": [
+      "Acyclic DAG keeps Widgets zero-Core and CoreAI zero-Storage/Security",
+      "macos-15 CI runs xcodebuild, SwiftLint, and compliance validation"
+    ],
+    "probe_kind": "static_compliance",
+    "probe_target": ".github/workflows/ios-ci.yml",
+    "probe_id": "ci_workflow_macos",
+    "probe_params": {
+      "pair": [
+        "F40",
+        "F33",
+        "F32"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-28",
+    "tier": 3,
+    "title": "Semantic Search NLEmbedding + Move-to-Vault Vector Deletion",
+    "feature_ids": [
+      "F28",
+      "F6",
+      "F19"
+    ],
+    "edge_case_ids": [
+      "E2"
+    ],
+    "given": "Unlocked note 'Cardiology Visit' has semantic vector in semantic_embeddings.",
+    "when": "User moves 'Cardiology Visit' to Vault and queries 'heart doctor' in Main Search.",
+    "then_assertions": [
+      "Semantic vector row is deleted atomically during move",
+      "Main Search returns 0 conceptual hits for 'heart doctor'"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreStorage.NoteMover",
+    "probe_id": "swift_note_mover_purge",
+    "probe_params": {
+      "pair": [
+        "F28",
+        "F6",
+        "F19"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-29",
+    "tier": 3,
+    "title": "Keychain Root Key + HKDF Per-Note Key + AES-256-GCM Blob Integrity",
+    "feature_ids": [
+      "F22",
+      "F26"
+    ],
+    "edge_case_ids": [],
+    "given": "Vault uses KeychainStoring root key and HKDF-SHA256 per-note derivation.",
+    "when": "Two Vault notes are sealed and cross-decryption or tamper is attempted.",
+    "then_assertions": [
+      "NIST AES-256-GCM & RFC 5869 HKDF vectors pass",
+      "Cross-note key or 1-bit tamper fails GCM authentication"
+    ],
+    "probe_kind": "sqlite_crypto",
+    "probe_target": "CoreSecurity.VaultCryptoProviding",
+    "probe_id": "hkdf_sha256_per_note_isolation",
+    "probe_params": {
+      "pair": [
+        "F22",
+        "F26"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-30",
+    "tier": 3,
+    "title": "Settings Export + AppStoreSubmission PRIVACY_POLICY & EXPORT_COMPLIANCE Alignment",
+    "feature_ids": [
+      "F9",
+      "F39",
+      "F40"
+    ],
+    "edge_case_ids": [],
+    "given": "Settings Trust Charter/Export options are compared against AppStoreSubmission docs.",
+    "when": "Compliance doc validator verifies PRIVACY_POLICY.md and EXPORT_COMPLIANCE.md.",
+    "then_assertions": [
+      "Docs accurately match CryptoKit AES-256-GCM local-first architecture and zero tracking",
+      "Zero placeholder text exists"
+    ],
+    "probe_kind": "static_compliance",
+    "probe_target": "AppStoreSubmission/",
+    "probe_id": "app_store_submission_docs",
+    "probe_params": {
+      "pair": [
+        "F9",
+        "F39",
+        "F40"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-31",
+    "tier": 3,
+    "title": "Onboarding Skip + Immediate Note Creation + Debounced Auto-Save",
+    "feature_ids": [
+      "F8",
+      "F1",
+      "F5",
+      "F17"
+    ],
+    "edge_case_ids": [],
+    "given": "First-time user skips 3-screen onboarding without creating any account.",
+    "when": "User taps '+' and types 'First Note' then backgrounds app immediately.",
+    "then_assertions": [
+      "Zero account wall blocks writing",
+      "Forced background flush persists 'First Note' atomically"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreStorage.AutoSave",
+    "probe_id": "swift_autosave_and_atomic_write",
+    "probe_params": {
+      "pair": [
+        "F8",
+        "F1",
+        "F5",
+        "F17"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-32",
+    "tier": 3,
+    "title": "AI Pill Cancel + In-Note Find + Editor Undo Cleanliness",
+    "feature_ids": [
+      "F29",
+      "F21",
+      "F11"
+    ],
+    "edge_case_ids": [
+      "E8"
+    ],
+    "given": "User runs In-Note Find on note, previews AI Clean up, then taps Cancel.",
+    "when": "Editor returns to note state.",
+    "then_assertions": [
+      "Original text and In-Note Find matches remain unchanged",
+      "Snapshot count does not increment on Cancel"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreAI.TextActions",
+    "probe_id": "swift_ai_pill_preview_snapshot",
+    "probe_params": {
+      "pair": [
+        "F29",
+        "F21",
+        "F11"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-33",
+    "tier": 3,
+    "title": "Recurring Task Completion + Daily Digest Update + Widget Snapshot Refresh",
+    "feature_ids": [
+      "F16",
+      "F31",
+      "F33"
+    ],
+    "edge_case_ids": [],
+    "given": "Daily recurring task 'Standup Notes' is due today and visible in Daily Digest & Widget snapshot.",
+    "when": "User marks 'Standup Notes' complete in Tasks tab.",
+    "then_assertions": [
+      "Next occurrence advances +1 day",
+      "Daily Digest and widget_snapshot.json reflect updated completion state without Vault leakage"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreStorage.Tasks",
+    "probe_id": "swift_tasks_and_recurrence",
+    "probe_params": {
+      "pair": [
+        "F16",
+        "F31",
+        "F33"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-34",
+    "tier": 3,
+    "title": "Self-Destruct Note Inside Vault + Ephemeral Vault Search Consistency",
+    "feature_ids": [
+      "F15",
+      "F20",
+      "F22"
+    ],
+    "edge_case_ids": [
+      "E6"
+    ],
+    "given": "Vault holds 1h self-destruct note 'TempSSHKey_88' and permanent note 'MasterPass'.",
+    "when": "1h elapses; user unlocks Vault and searches EphemeralVaultSearchService.",
+    "then_assertions": [
+      "Expired 'TempSSHKey_88' shreds at unlock before EphemeralVaultSearchService indexes",
+      "Vault Search returns only 'MasterPass'"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreStorage.SelfDestruct",
+    "probe_id": "swift_self_destruct_ttl",
+    "probe_params": {
+      "pair": [
+        "F15",
+        "F20",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-35",
+    "tier": 3,
+    "title": "Pro Annual -> Lifetime Upgrade Path + StoreKit Restore Purchases",
+    "feature_ids": [
+      "F35",
+      "F37",
+      "F34"
+    ],
+    "edge_case_ids": [],
+    "given": "User previously subscribed to Annual P1Y and later purchases NonConsumable Lifetime.",
+    "when": "MonetizationManaging evaluates Transaction.currentEntitlements and Restore Purchases.",
+    "then_assertions": [
+      "Pro entitlement stays active seamlessly via Lifetime non-consumable",
+      "Paywall and StoreKitConfig support clean upgrade & restore"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreMonetization.MonetizationManaging",
+    "probe_id": "swift_storekit_entitlement_and_free_core",
+    "probe_params": {
+      "pair": [
+        "F35",
+        "F37",
+        "F34"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-36",
+    "tier": 3,
+    "title": "Clipboard Guard + Duress Decoy Vault Isolation",
+    "feature_ids": [
+      "F24",
+      "F22"
+    ],
+    "edge_case_ids": [
+      "E4",
+      "E5"
+    ],
+    "given": "User unlocks Decoy vault via Duress PIN and copies benign decoy text.",
+    "when": "30 seconds pass or user copies external text.",
+    "then_assertions": [
+      "ClipboardGuard handles copy safely without ever exposing real Vault data",
+      "Real Vault stays encrypted and locked"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSecurity.ClipboardGuard",
+    "probe_id": "swift_clipboard_guard",
+    "probe_params": {
+      "pair": [
+        "F24",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-37",
+    "tier": 3,
+    "title": "Locked Vault + Spotlight/Siri AppIntents + Main Search Boundary",
+    "feature_ids": [
+      "F33",
+      "F19",
+      "F22"
+    ],
+    "edge_case_ids": [
+      "E1"
+    ],
+    "given": "Vault holds 'TopSecretMerger_55' while Vault is locked.",
+    "when": "User runs Main Search and Siri/Action Button AppIntent queries.",
+    "then_assertions": [
+      "Neither Main Search nor AppIntents returns any hint of 'TopSecretMerger_55'",
+      "Zero Siri donation contains Vault metadata"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSearch.MainSearchService",
+    "probe_id": "swift_dual_boundary_search",
+    "probe_params": {
+      "pair": [
+        "F33",
+        "F19",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-38",
+    "tier": 3,
+    "title": "Editor Large Note + In-Note Find Wrap-Around + Auto-Save",
+    "feature_ids": [
+      "F11",
+      "F21",
+      "F17"
+    ],
+    "edge_case_ids": [
+      "E12"
+    ],
+    "given": "Note contains 9 occurrences of 'Milestone' across 10,000 characters.",
+    "when": "User edits note, runs In-Note Find, steps 9/9 -> Next and 1/9 -> Prev.",
+    "then_assertions": [
+      "Wraps cleanly 9/9 -> 1/9 -> 9/9",
+      "Auto-save commits edits without resetting In-Note Find highlights"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSearch.InNoteFinder",
+    "probe_id": "swift_in_note_finder",
+    "probe_params": {
+      "pair": [
+        "F11",
+        "F21",
+        "F17"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-39",
+    "tier": 3,
+    "title": "WikiLinks + Move-to-Vault Backlink Cleanup",
+    "feature_ids": [
+      "F14",
+      "F6",
+      "F22"
+    ],
+    "edge_case_ids": [
+      "E2",
+      "E15"
+    ],
+    "given": "Unlocked Note A links '[[Note B]]'; Note B is moved into Secret Vault.",
+    "when": "User views Note A and types '[['.",
+    "then_assertions": [
+      "Note B disappears from unlocked autocomplete and resolves as non-existent/unresolved in MainStore",
+      "No Vault title leaks back to Note A"
+    ],
+    "probe_kind": "swift_behavioral",
+    "probe_target": "CoreSearch.WikiLinks",
+    "probe_id": "swift_wikilinks_isolation",
+    "probe_params": {
+      "pair": [
+        "F14",
+        "F6",
+        "F22"
+      ]
+    }
+  },
+  {
+    "id": "T3-PW-40",
+    "tier": 3,
+    "title": "Accessibility VoiceOver + Dynamic Type XXXL Across Home, Editor, Vault, Paywall",
+    "feature_ids": [
+      "F1",
+      "F11",
+      "F7",
+      "F37"
+    ],
+    "edge_case_ids": [
+      "E16"
+    ],
+    "given": "VoiceOver and Accessibility XXXL are enabled across all user journeys.",
+    "when": "UI contract & XCUITests validate interactive controls across Home, Editor, Vault, and Paywall.",
+    "then_assertions": [
+      "All buttons/icons expose VoiceOver accessibilityLabel",
+      "Zero overlapping or truncated controls at XXXL"
+    ],
+    "probe_kind": "ui_xcuitest_contract",
+    "probe_target": "Tests/UITests",
+    "probe_id": "ui_widgets_accessibility_paywall_contract",
+    "probe_params": {
+      "required_ui_tokens": [
+        "accessibilityLabel",
+        "Terms",
+        "Restore"
+      ],
+      "required_uitest_tokens": [
+        "Accessibility",
+        "Paywall"
+      ]
+    }
+  }
+]

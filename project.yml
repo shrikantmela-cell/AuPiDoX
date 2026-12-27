@@ -1,61 +1,83 @@
-name: MiVaultNotes
+name: AuPiDoX
 options:
   bundleIdPrefix: com.aupidox
   deploymentTarget:
     iOS: "17.0"
-  defaultConfig: Debug
+  xcodeVersion: "16.0"
+  minimumXcodeGenVersion: "2.38.0"
   createIntermediateGroups: true
+  groupSortPosition: top
+
 settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
-    DEVELOPMENT_TEAM: "XXXXXXXXXX"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CLANG_ENABLE_MODULES: true
+    ENABLE_USER_SCRIPT_SANDBOXING: true
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
-    GENERATE_INFOPLIST_FILE: YES
+  configs:
+    Debug:
+      ENABLE_TESTABILITY: true
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
 
 targets:
   CoreSecurity:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/CoreSecurity]
+    sources:
+      - Sources/CoreSecurity
+    dependencies: []
 
   CoreAI:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/CoreAI]
+    sources:
+      - Sources/CoreAI
+    dependencies: []
 
   CoreMonetization:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/CoreMonetization]
+    sources:
+      - Sources/CoreMonetization
+    dependencies: []
 
   DesignSystem:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/DesignSystem]
+    sources:
+      - Sources/DesignSystem
+    dependencies: []
 
   CoreStorage:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/CoreStorage]
+    sources:
+      - Sources/CoreStorage
     dependencies:
       - target: CoreSecurity
       - sdk: libsqlite3.tbd
 
   CoreSearch:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/CoreSearch]
+    sources:
+      - Sources/CoreSearch
     dependencies:
       - target: CoreStorage
       - target: CoreSecurity
       - target: CoreAI
 
   FeatureHome:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/Features/Home]
+    sources:
+      - Sources/Features/Home
     dependencies:
       - target: CoreStorage
       - target: CoreSearch
@@ -65,9 +87,10 @@ targets:
       - target: DesignSystem
 
   FeatureEditor:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/Features/Editor]
+    sources:
+      - Sources/Features/Editor
     dependencies:
       - target: CoreStorage
       - target: CoreSearch
@@ -76,18 +99,20 @@ targets:
       - target: DesignSystem
 
   FeatureTasks:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/Features/Tasks]
+    sources:
+      - Sources/Features/Tasks
     dependencies:
       - target: CoreStorage
       - target: CoreMonetization
       - target: DesignSystem
 
   FeatureVault:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/Features/Vault]
+    sources:
+      - Sources/Features/Vault
     dependencies:
       - target: CoreSecurity
       - target: CoreStorage
@@ -96,9 +121,10 @@ targets:
       - target: DesignSystem
 
   FeatureSettings:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/Features/Settings]
+    sources:
+      - Sources/Features/Settings
     dependencies:
       - target: CoreSecurity
       - target: CoreStorage
@@ -106,42 +132,58 @@ targets:
       - target: DesignSystem
 
   FeatureOnboarding:
-    type: framework
+    type: library.static
     platform: iOS
-    sources: [Sources/Features/Onboarding]
+    sources:
+      - Sources/Features/Onboarding
     dependencies:
       - target: DesignSystem
 
-  MiVaultNotesWidgets:
+  AuPiDoXWidgets:
     type: app-extension
     platform: iOS
-    sources: [Sources/Widgets]
+    sources:
+      - path: Sources/Widgets
+      - path: Sources/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    info:
+      path: Sources/Resources/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: "AuPiDoX Widgets"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Sources/Resources/Widgets.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.app.widgets
-        INFOPLIST_FILE: Sources/Resources/Widgets-Info.plist
-        GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_ENTITLEMENTS: Sources/Resources/Widgets.entitlements
-    # Strictly ZERO Core* dependencies — reads App Group widget_snapshot.json only.
-    dependencies:
-      - sdk: WidgetKit.framework
-      - sdk: AppIntents.framework
+        SKIP_INSTALL: true
+        APPLICATION_EXTENSION_API_ONLY: true
+    dependencies: []
 
-  MiVaultNotes:
+  AuPiDoX:
     type: application
     platform: iOS
     sources:
-      - Sources/App
-      - path: Sources/Resources
-        excludes:
-          - "**/*.entitlements"
-          - "Widgets-Info.plist"
+      - path: Sources/App
+      - path: Sources/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: Sources/Resources/Localizable.xcstrings
+        buildPhase: resources
+      - path: Sources/Resources/Assets.xcassets
+        buildPhase: resources
+      - path: Sources/Resources/StoreKitConfig.storekit
+        buildPhase: none
+    info:
+      path: Sources/Resources/Info.plist
+    entitlements:
+      path: Sources/Resources/AuPiDoX.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.app
         INFOPLIST_FILE: Sources/Resources/Info.plist
-        GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_ENTITLEMENTS: Sources/Resources/MiVaultNotes.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     dependencies:
       - target: CoreSecurity
       - target: CoreStorage
@@ -155,59 +197,119 @@ targets:
       - target: FeatureVault
       - target: FeatureSettings
       - target: FeatureOnboarding
-      - target: MiVaultNotesWidgets
+      - target: AuPiDoXWidgets
         embed: true
+        codeSign: false
+      - sdk: libsqlite3.tbd
 
   CoreSecurityTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/CoreSecurityTests]
-    dependencies: [{ target: CoreSecurity }]
+    sources:
+      - Tests/CoreSecurityTests
+    dependencies:
+      - target: CoreSecurity
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.coresecuritytests
 
   CoreStorageTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/CoreStorageTests]
-    dependencies: [{ target: CoreStorage }, { target: CoreSecurity }]
+    sources:
+      - Tests/CoreStorageTests
+    dependencies:
+      - target: CoreStorage
+      - target: CoreSecurity
+      - sdk: libsqlite3.tbd
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.corestoragetests
 
   CoreSearchTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/CoreSearchTests]
-    dependencies: [{ target: CoreSearch }, { target: CoreStorage }, { target: CoreSecurity }, { target: CoreAI }]
+    sources:
+      - Tests/CoreSearchTests
+    dependencies:
+      - target: CoreSearch
+      - target: CoreStorage
+      - target: CoreSecurity
+      - target: CoreAI
+      - sdk: libsqlite3.tbd
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.coresearchtests
 
   CoreAITests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/CoreAITests]
-    dependencies: [{ target: CoreAI }]
+    sources:
+      - Tests/CoreAITests
+    dependencies:
+      - target: CoreAI
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.coreaitests
 
   CoreMonetizationTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests/CoreMonetizationTests]
-    dependencies: [{ target: CoreMonetization }]
+    sources:
+      - Tests/CoreMonetizationTests
+    dependencies:
+      - target: CoreMonetization
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.coremonetizationtests
 
-  MiVaultNotesUITests:
+  AuPiDoXUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [Tests/UITests]
-    dependencies: [{ target: MiVaultNotes }]
+    sources:
+      - Tests/UITests
+    dependencies:
+      - target: AuPiDoX
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.aupidox.uitests
+        TEST_TARGET_NAME: AuPiDoX
 
 schemes:
-  MiVaultNotes:
+  AuPiDoX:
     build:
       targets:
-        MiVaultNotes: all
-    run:
-      config: Debug
-      storeKitConfiguration: Sources/Resources/StoreKitConfig.storekit
+        AuPiDoX: all
+        AuPiDoXWidgets: [running, testing, profiling, archiving, analyzing]
+        CoreSecurityTests: [testing]
+        CoreStorageTests: [testing]
+        CoreSearchTests: [testing]
+        CoreAITests: [testing]
+        CoreMonetizationTests: [testing]
+        AuPiDoXUITests: [testing]
     test:
       config: Debug
+      gatherCoverageData: true
       targets:
         - CoreSecurityTests
         - CoreStorageTests
         - CoreSearchTests
         - CoreAITests
         - CoreMonetizationTests
-        - MiVaultNotesUITests
+        - AuPiDoXUITests
+    run:
+      config: Debug
+      storeKitConfiguration: Sources/Resources/StoreKitConfig.storekit
+
+  AuPiDoXWidgets:
+    build:
+      targets:
+        AuPiDoXWidgets: all
+    run:
+      config: Debug

@@ -4,7 +4,7 @@ import StoreKit
 #endif
 
 /// Canonical StoreKit 2 product IDs matching `Sources/Resources/StoreKitConfig.storekit`.
-public enum MiVaultProductID: String, CaseIterable, Sendable {
+public enum AuPiDoXProductID: String, CaseIterable, Sendable {
     case proMonthly = "com.aupidox.pro.monthly"
     case proAnnual = "com.aupidox.pro.annual"
     case proLifetime = "com.aupidox.pro.lifetime"
@@ -22,6 +22,10 @@ public struct ProEntitlement: Sendable, Equatable {
     }
 
     public static let free = ProEntitlement(isPro: false)
+    public static let pro = ProEntitlement(
+        isPro: true,
+        activeProductIDs: [AuPiDoXProductID.proLifetime.rawValue]
+    )
 }
 
 public struct StoreProductInfo: Identifiable, Sendable, Equatable {
@@ -61,6 +65,17 @@ public struct FeatureGatePolicy: Sendable {
             return entitlement.isPro
         }
     }
+
+    public func canUseCoreNotesAndVault(entitlement: ProEntitlement) -> Bool {
+        isAllowed(.localNotesAndTasks, entitlement: entitlement)
+            && isAllowed(.secretVaultAndSearch, entitlement: entitlement)
+            && isAllowed(.inNoteFind, entitlement: entitlement)
+            && isAllowed(.markdownAndBackupExport, entitlement: entitlement)
+    }
+
+    public func canUseProCloudSync(entitlement: ProEntitlement) -> Bool {
+        isAllowed(.e2eeMultiDeviceSync, entitlement: entitlement)
+    }
 }
 
 public protocol MonetizationManaging: Sendable {
@@ -80,7 +95,7 @@ public enum MonetizationError: Error, Equatable, Sendable {
 
 public actor StoreKitManager: MonetizationManaging {
     private var entitlement: ProEntitlement = .free
-    private let knownIDs = Set(MiVaultProductID.allCases.map(\.rawValue))
+    private let knownIDs = Set(AuPiDoXProductID.allCases.map(\.rawValue))
     private var updatesTask: Task<Void, Never>?
 
     public init() {}
@@ -143,26 +158,7 @@ public actor StoreKitManager: MonetizationManaging {
             )
         }
         #else
-        return [
-            StoreProductInfo(
-                id: MiVaultProductID.proMonthly.rawValue,
-                displayName: "Pro Monthly",
-                displayPrice: "$2.99",
-                subscriptionPeriodLabel: "month"
-            ),
-            StoreProductInfo(
-                id: MiVaultProductID.proAnnual.rawValue,
-                displayName: "Pro Annual",
-                displayPrice: "$24.99",
-                subscriptionPeriodLabel: "year"
-            ),
-            StoreProductInfo(
-                id: MiVaultProductID.proLifetime.rawValue,
-                displayName: "Pro Lifetime",
-                displayPrice: "$49.99",
-                subscriptionPeriodLabel: nil
-            )
-        ]
+        return []
         #endif
     }
 
