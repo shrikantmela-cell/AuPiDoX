@@ -9,6 +9,7 @@ public final class ZeroizableData: @unchecked Sendable {
     private let lock = NSLock()
     private let storage: UnsafeMutableRawBufferPointer
     public let count: Int
+    // swiftlint:disable:next empty_count
     public var isEmpty: Bool { count == 0 }
     private var _isZeroized: Bool = false
     private var _onDeinitZeroize: (@Sendable ([UInt8]) -> Void)?

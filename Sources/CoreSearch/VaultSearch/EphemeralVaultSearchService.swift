@@ -18,10 +18,11 @@ public struct VaultSearchHit: Identifiable, Equatable, Sendable {
     }
 }
 
+// swiftlint:disable no_unchecked_sendable_abuse
 /// RAM-only ephemeral search index for the unlocked Secret Vault.
 /// Plaintext tokens exist ONLY in memory while unlocked and are zeroized immediately on lock/exit.
-// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class EphemeralVaultSearchService: @unchecked Sendable {
+// swiftlint:enable no_unchecked_sendable_abuse
     private let lock = NSLock()
     private var inMemoryNotes: [UUID: Note] = [:]
     private var invertedIndex: [String: Set<UUID>] = [:]
