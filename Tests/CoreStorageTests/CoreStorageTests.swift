@@ -125,19 +125,19 @@ final class CoreStorageTests: XCTestCase {
         let sentinelBytes = Data("not-valid-json".utf8)
         try sentinelBytes.write(to: mainURL)
 
-        let db = MainDatabase(storageURL: mainURL)
-        let loadErr = await db.persistenceLoadError
+        let database = MainDatabase(storageURL: mainURL)
+        let loadErr = await database.persistenceLoadError
         XCTAssertNotNil(loadErr)
 
         do {
-            _ = try await db.fetchAllNotes(includeDeleted: false)
+            _ = try await database.fetchAllNotes(includeDeleted: false)
             XCTFail("Expected fetchAllNotes to throw on corrupt database")
         } catch {
             // Expected fail-closed behavior.
         }
 
         do {
-            try await db.saveNote(Note(title: "New", body: "Should not overwrite"))
+            try await database.saveNote(Note(title: "New", body: "Should not overwrite"))
             XCTFail("Expected saveNote to throw on corrupt database")
         } catch {
             // Expected fail-closed behavior.
