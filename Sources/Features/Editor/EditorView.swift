@@ -93,7 +93,7 @@ public struct EditorView: View {
                 backlinksBar
             }
         }
-        .background(MiTheme.paperColor(for: paperTint, colorScheme: colorScheme))
+        .background(MiTheme.paperColor(rawValue: paperTint.rawValue, colorScheme: colorScheme))
         .navigationTitle("Note")
         .navigationBarTitleDisplayMode(.inline)
         .task { await refreshBacklinks() }

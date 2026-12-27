@@ -1,4 +1,3 @@
-import CoreStorage
 import SwiftUI
 
 public enum MiTheme {
@@ -13,20 +12,20 @@ public enum MiTheme {
     public static let accentAmber = brandGold
     public static let cardCornerRadius: CGFloat = 16
 
-    public static func paperColor(for tint: PaperTint, colorScheme: ColorScheme) -> Color {
+    public static func paperColor(rawValue tint: String, colorScheme: ColorScheme) -> Color {
         switch tint {
-        case .defaultPaper:
-            return colorScheme == .dark ? oledBlack : Color(.systemBackground)
-        case .warmCream:
+        case "warmCream":
             return colorScheme == .dark ? Color(red: 0.16, green: 0.14, blue: 0.10) : warmCream
-        case .mint:
+        case "mint":
             return colorScheme == .dark ? Color(red: 0.08, green: 0.15, blue: 0.11) : mint
-        case .sky:
+        case "sky":
             return colorScheme == .dark ? Color(red: 0.09, green: 0.13, blue: 0.19) : sky
-        case .oledBlack:
+        case "oledBlack":
             return oledBlack
-        case .proRoseGold:
+        case "proRoseGold":
             return colorScheme == .dark ? Color(red: 0.18, green: 0.11, blue: 0.13) : proRoseGold
+        default:
+            return colorScheme == .dark ? oledBlack : Color(.systemBackground)
         }
     }
 }

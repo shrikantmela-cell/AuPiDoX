@@ -41,7 +41,7 @@ struct HomeNoteCardView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-        .background(MiTheme.paperColor(for: note.paperTint, colorScheme: colorScheme))
+        .background(MiTheme.paperColor(rawValue: note.paperTint.rawValue, colorScheme: colorScheme))
         .overlay(
             RoundedRectangle(cornerRadius: MiTheme.cardCornerRadius)
                 .stroke(Color.secondary.opacity(0.16), lineWidth: 1)
