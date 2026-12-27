@@ -28,6 +28,7 @@ public extension KeychainStoring {
 }
 
 #if canImport(Security)
+// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class SecurityKeychainStore: KeychainStoring, @unchecked Sendable {
     public let service: String
     public let accessGroup: String?

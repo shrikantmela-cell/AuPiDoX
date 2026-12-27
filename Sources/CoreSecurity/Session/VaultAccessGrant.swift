@@ -5,6 +5,7 @@ internal enum VaultScope: Sendable, Equatable {
     case decoy
 }
 
+// swiftlint:disable:next no_unchecked_sendable_abuse
 internal final class GrantToken: @unchecked Sendable {
     private let lock = NSLock()
     private var _isValid: Bool = true

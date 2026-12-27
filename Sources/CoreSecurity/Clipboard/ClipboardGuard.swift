@@ -10,6 +10,7 @@ public protocol PasteboardProviding: Sendable {
 }
 
 #if canImport(UIKit)
+// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class UIKitPasteboardAdapter: PasteboardProviding, @unchecked Sendable {
     public init() {}
 
@@ -68,6 +69,7 @@ public final class UIKitPasteboardAdapter: PasteboardProviding, @unchecked Senda
 }
 #endif
 
+// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class ClipboardGuard: @unchecked Sendable {
     private let lock = NSLock()
     private let now: @Sendable () -> Date

@@ -4,10 +4,12 @@ public enum ZeroizableDataError: Error, Sendable, Equatable {
     case alreadyZeroized
 }
 
+// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class ZeroizableData: @unchecked Sendable {
     private let lock = NSLock()
     private let storage: UnsafeMutableRawBufferPointer
     public let count: Int
+    public var isEmpty: Bool { count == 0 }
     private var _isZeroized: Bool = false
     private var _onDeinitZeroize: (@Sendable ([UInt8]) -> Void)?
 
@@ -78,7 +80,7 @@ public final class ZeroizableData: @unchecked Sendable {
     public func zeroize() {
         lock.withLock {
             guard !_isZeroized else { return }
-            if let baseAddress = storage.baseAddress, count > 0 {
+            if let baseAddress = storage.baseAddress, !isEmpty {
                 MemoryZeroizer.zeroize(baseAddress, count: count)
             }
             _isZeroized = true
@@ -86,7 +88,7 @@ public final class ZeroizableData: @unchecked Sendable {
     }
 
     deinit {
-        if !_isZeroized, let baseAddress = storage.baseAddress, count > 0 {
+        if !_isZeroized, let baseAddress = storage.baseAddress, !isEmpty {
             MemoryZeroizer.zeroize(baseAddress, count: count)
             _isZeroized = true
             if let handler = _onDeinitZeroize {

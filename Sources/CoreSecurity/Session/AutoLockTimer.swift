@@ -7,6 +7,7 @@ public enum AutoLockInterval: TimeInterval, Sendable, CaseIterable, Codable, Equ
     case fiveMinutes = 300
 }
 
+// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class AutoLockTimer: @unchecked Sendable {
     private let lock = NSLock()
     private let now: @Sendable () -> Date

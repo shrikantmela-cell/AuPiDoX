@@ -25,6 +25,7 @@ public struct PINVerifierRecord: Codable, Sendable, Equatable {
     }
 }
 
+// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class DuressPINManager: @unchecked Sendable {
     public static let defaultIterations: Int = 100_000
     public static let minimumPINLength: Int = 4

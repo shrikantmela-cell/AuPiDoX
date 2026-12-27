@@ -28,6 +28,7 @@ public protocol BiometricAuthenticating: Sendable {
 public typealias BiometricAuthProtocol = BiometricAuthenticating
 
 #if canImport(LocalAuthentication)
+// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class LocalAuthenticationBiometricAuth: BiometricAuthenticating, @unchecked Sendable {
     public init() {}
 

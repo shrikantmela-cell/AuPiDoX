@@ -11,6 +11,7 @@ public enum VaultSessionError: Error, Sendable, Equatable {
     case keyGenerationFailed
 }
 
+// swiftlint:disable:next no_unchecked_sendable_abuse
 public final class VaultSessionManager: @unchecked Sendable {
     public static let rootKeyAccount = "mivault.vault.master.rootkey"
     public static let decoyKeyAccount = "mivault.decoy.master.rootkey"

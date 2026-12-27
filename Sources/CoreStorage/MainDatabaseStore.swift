@@ -39,6 +39,11 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
     private static func configureSchema(on database: OpaquePointer) throws {
         try SQLiteSupport.execute("PRAGMA secure_delete = ON;", on: database)
         try SQLiteSupport.execute("PRAGMA journal_mode = WAL;", on: database)
+        try configureNotesSchema(on: database)
+        try configureSupportingSchema(on: database)
+    }
+
+    private static func configureNotesSchema(on database: OpaquePointer) throws {
         try SQLiteSupport.execute(
             """
             CREATE TABLE IF NOT EXISTS notes (
@@ -68,6 +73,9 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
             """,
             on: database
         )
+    }
+
+    private static func configureSupportingSchema(on database: OpaquePointer) throws {
         try SQLiteSupport.execute(
             """
             CREATE TABLE IF NOT EXISTS folders (

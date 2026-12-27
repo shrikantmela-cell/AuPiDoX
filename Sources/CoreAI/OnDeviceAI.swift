@@ -51,7 +51,7 @@ public struct OnDeviceSemanticEmbedder: SemanticQueryProviding {
         #endif
         let lower = trimmed.lowercased()
         let raw = Self.conceptGroups.map { group in
-            group.reduce(0.0) { acc, kw in acc + (lower.contains(kw) ? 1.0 : 0.0) }
+            group.reduce(0.0) { acc, keyword in acc + (lower.contains(keyword) ? 1.0 : 0.0) }
         }
         return normalize(raw)
     }
