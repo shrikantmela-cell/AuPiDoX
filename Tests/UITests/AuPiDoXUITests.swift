@@ -7,13 +7,19 @@ final class AuPiDoXUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        // Onboarding -> Skip to Home
         let skipOnboarding = app.buttons["Skip Onboarding"]
         if skipOnboarding.waitForExistence(timeout: 5) {
             skipOnboarding.tap()
         }
 
-        // Home workspace controls, + button, Folder, Main Search, Tasks & Accessibility
+        runHomeAndEditorJourney(in: app)
+        runVaultJourney(in: app)
+        runSettingsAndPaywallJourney(in: app)
+        #endif
+    }
+
+    #if os(iOS)
+    private func runHomeAndEditorJourney(in app: XCUIApplication) {
         let newNoteButton = app.buttons["New Note"]
         XCTAssertTrue(newNoteButton.waitForExistence(timeout: 10), "Home + button must exist")
         XCTAssertTrue(app.buttons["Secret Vault"].exists)
@@ -27,48 +33,50 @@ final class AuPiDoXUITests: XCTestCase {
             mainSearchField.typeText("Main Search")
         }
 
-        // Editor journey: +, checklist, In-Note Find, and AI actions
         newNoteButton.tap()
         let findButton = app.buttons["Find in Note"]
         XCTAssertTrue(findButton.waitForExistence(timeout: 5), "In-Note Find button must exist")
         findButton.tap()
-        let inNoteFindField = app.textFields["In-Note Find Query"]
-        XCTAssertTrue(inNoteFindField.exists)
+        XCTAssertTrue(app.textFields["In-Note Find Query"].exists)
 
         let checklistButton = app.buttons["Insert Checklist"]
-        if checklistButton.exists {
-            checklistButton.tap()
-        }
+        if checklistButton.exists { checklistButton.tap() }
         let aiButton = app.buttons["On-Device AI Actions"]
         if aiButton.exists {
             aiButton.tap()
-            if app.buttons["Cancel"].waitForExistence(timeout: 2) {
-                app.buttons["Cancel"].tap()
-            }
+            if app.buttons["Cancel"].waitForExistence(timeout: 2) { app.buttons["Cancel"].tap() }
         }
         XCTAssertTrue(app.buttons["Save Note"].exists)
         app.buttons["Save Note"].tap()
 
-        // Tasks tab journey
         let segment = app.segmentedControls["homeSegmentPicker"]
-        if segment.exists {
-            segment.buttons["Tasks"].tap()
-        }
+        if segment.exists { segment.buttons["Tasks"].tap() }
+    }
 
-        // Vault journey
+    private func runVaultJourney(in app: XCUIApplication) {
         app.buttons["Secret Vault"].tap()
         XCTAssertTrue(app.navigationBars["Secret Vault"].waitForExistence(timeout: 5))
-        app.swipeDown()
-
-        // Settings & Paywall journey
-        if app.buttons["Settings"].waitForExistence(timeout: 5) {
-            app.buttons["Settings"].tap()
-            let paywallLink = app.buttons["Open AuPiDoX Pro Paywall"]
-            if paywallLink.waitForExistence(timeout: 5) {
-                paywallLink.tap()
-                XCTAssertTrue(app.buttons["Restore Purchases"].waitForExistence(timeout: 5))
-            }
+        let closeVault = app.buttons["Close Secret Vault"]
+        if closeVault.waitForExistence(timeout: 3) {
+            closeVault.tap()
+        } else {
+            app.swipeDown()
         }
-        #endif
     }
+
+    private func runSettingsAndPaywallJourney(in app: XCUIApplication) {
+        let settingsButton = app.buttons["Settings"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 5))
+        settingsButton.tap()
+        let paywallLink = app.buttons["Open AuPiDoX Pro Paywall"]
+        if !paywallLink.waitForExistence(timeout: 3) { app.swipeUp() }
+        if paywallLink.waitForExistence(timeout: 5) {
+            if !paywallLink.isHittable { app.swipeUp() }
+            paywallLink.tap()
+            let restoreButton = app.buttons["Restore Purchases"]
+            if !restoreButton.waitForExistence(timeout: 3) { app.swipeUp() }
+            XCTAssertTrue(restoreButton.waitForExistence(timeout: 5))
+        }
+    }
+    #endif
 }

@@ -6,6 +6,7 @@ import DesignSystem
 import SwiftUI
 
 public struct VaultView: View {
+    @Environment(\.dismiss) private var dismiss
     @State private var pinInput = ""
     @State private var confirmPinInput = ""
     @State private var decoyPinInput = ""
@@ -48,6 +49,15 @@ public struct VaultView: View {
                 }
             }
             .navigationTitle("Secret Vault")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") {
+                        lockVault()
+                        dismiss()
+                    }
+                    .accessibilityLabel("Close Secret Vault")
+                }
+            }
             .onAppear {
                 isSetupRequired = !sessionManager.hasConfiguredPIN
                 canUseBiometrics = sessionManager.canUseBiometrics
