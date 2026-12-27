@@ -42,6 +42,7 @@ jobs:
 
       - name: Run isolation & compliance scripts
         run: |
+          python3 -m pip install --quiet --break-system-packages pyyaml || python3 -m pip install --quiet pyyaml
           bash scripts/check_isolation.sh
           bash scripts/validate_compliance.sh
 
