@@ -10,14 +10,14 @@ import CSQLiteLinux
 /// Strictly rejects `.vault` notes and enforces `PRAGMA secure_delete = ON` + `FileProtectionType.complete`.
 public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
     public let databaseURL: URL
-    nonisolated(unsafe) internal var db: OpaquePointer?
+    nonisolated(unsafe) internal var database: OpaquePointer?
     internal let encoder = JSONEncoder()
     internal let decoder = JSONDecoder()
 
     public init(directory: URL) throws {
         self.databaseURL = directory.appendingPathComponent("main_notes.sqlite")
         let handle = try SQLiteSupport.openDatabase(at: databaseURL)
-        self.db = handle
+        self.database = handle
         try Self.configureSchema(on: handle)
         SQLiteSupport.applyCompleteFileProtection(to: databaseURL)
     }
@@ -25,20 +25,20 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
     public init(storageURL: URL) throws {
         self.databaseURL = storageURL
         let handle = try SQLiteSupport.openDatabase(at: storageURL)
-        self.db = handle
+        self.database = handle
         try Self.configureSchema(on: handle)
         SQLiteSupport.applyCompleteFileProtection(to: storageURL)
     }
 
     deinit {
-        if let db {
-            sqlite3_close(db)
+        if let database {
+            sqlite3_close(database)
         }
     }
 
-    private static func configureSchema(on db: OpaquePointer) throws {
-        try SQLiteSupport.execute("PRAGMA secure_delete = ON;", on: db)
-        try SQLiteSupport.execute("PRAGMA journal_mode = WAL;", on: db)
+    private static func configureSchema(on database: OpaquePointer) throws {
+        try SQLiteSupport.execute("PRAGMA secure_delete = ON;", on: database)
+        try SQLiteSupport.execute("PRAGMA journal_mode = WAL;", on: database)
         try SQLiteSupport.execute(
             """
             CREATE TABLE IF NOT EXISTS notes (
@@ -59,14 +59,14 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
                 deleted_at REAL
             );
             """,
-            on: db
+            on: database
         )
         try SQLiteSupport.execute(
             """
             CREATE VIRTUAL TABLE IF NOT EXISTS notes_fts
             USING fts5(note_id UNINDEXED, title, body, tags, ocr_text);
             """,
-            on: db
+            on: database
         )
         try SQLiteSupport.execute(
             """
@@ -77,7 +77,7 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
                 sort_order INTEGER NOT NULL
             );
             """,
-            on: db
+            on: database
         )
         try SQLiteSupport.execute(
             """
@@ -90,7 +90,7 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
                 created_at REAL NOT NULL
             );
             """,
-            on: db
+            on: database
         )
         try SQLiteSupport.execute(
             """
@@ -103,7 +103,7 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
                 created_at REAL NOT NULL
             );
             """,
-            on: db
+            on: database
         )
         try SQLiteSupport.execute(
             """
@@ -112,13 +112,13 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
                 vector_json TEXT NOT NULL
             );
             """,
-            on: db
+            on: database
         )
     }
 
     internal func requireDB() throws -> OpaquePointer {
-        guard let db else { throw CoreStorageError.databaseError("Database closed") }
-        return db
+        guard let database else { throw CoreStorageError.databaseError("Database closed") }
+        return database
     }
 
     public func saveNote(_ note: Note) async throws {
@@ -130,7 +130,7 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
         let tagsJSON = String(data: tagsData, encoding: .utf8) ?? "[]"
         try upsertNoteRow(note, tagsJSON: tagsJSON, on: conn)
         try refreshFTSRow(for: note, on: conn)
-        SQLiteSupport.checkpointTruncate(db: conn)
+        SQLiteSupport.checkpointTruncate(database: conn)
         SQLiteSupport.applyCompleteFileProtection(to: databaseURL)
     }
 
@@ -246,7 +246,7 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
         try upsertNoteRow(note, tagsJSON: tagsJSON, on: conn)
         try refreshFTSRow(for: note, on: conn)
         try deleteSemanticVector(noteID: noteID, on: conn)
-        SQLiteSupport.checkpointTruncate(db: conn)
+        SQLiteSupport.checkpointTruncate(database: conn)
     }
 
     public func restoreFromTrash(noteID: UUID) async throws {
@@ -312,9 +312,9 @@ public actor MainDatabaseStore: MainNoteStoring, MainSearchableStore {
             try SQLiteSupport.bindText(param, at: 1, in: stmt)
             _ = sqlite3_step(stmt)
         }
-        SQLiteSupport.checkpointTruncate(db: conn)
+        SQLiteSupport.checkpointTruncate(database: conn)
         try SQLiteSupport.execute("VACUUM;", on: conn)
-        SQLiteSupport.checkpointTruncate(db: conn)
+        SQLiteSupport.checkpointTruncate(database: conn)
     }
 }
 

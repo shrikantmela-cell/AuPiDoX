@@ -124,8 +124,8 @@ public final class BackupExportService: Sendable {
         for (index, note) in exportedNotes.enumerated() {
             let slug = Self.sanitizeFilename(note.title.isEmpty ? "note-\(index + 1)" : note.title)
             let filename = "\(slug)-\(note.id.uuidString.prefix(8)).md"
-            let md = "# \(note.title)\n\n\(note.body)\n"
-            entries.append((name: filename, data: Data(md.utf8)))
+            let markdown = "# \(note.title)\n\n\(note.body)\n"
+            entries.append((name: filename, data: Data(markdown.utf8)))
         }
         return PKZIPBuilder.build(entries: entries)
     }
@@ -274,13 +274,13 @@ private enum PKZIPBuilder {
     }
 
     private static func appendUInt16(_ value: UInt16, to data: inout Data) {
-        var le = value.littleEndian
-        data.append(Data(bytes: &le, count: 2))
+        var littleEndian = value.littleEndian
+        data.append(Data(bytes: &littleEndian, count: 2))
     }
 
     private static func appendUInt32(_ value: UInt32, to data: inout Data) {
-        var le = value.littleEndian
-        data.append(Data(bytes: &le, count: 4))
+        var littleEndian = value.littleEndian
+        data.append(Data(bytes: &littleEndian, count: 4))
     }
 
     private static func crc32(_ data: Data) -> UInt32 {

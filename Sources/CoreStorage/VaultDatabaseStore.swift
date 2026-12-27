@@ -10,7 +10,7 @@ import CSQLiteLinux
 /// Stores ONLY AES-256-GCM ciphertext blobs—zero plaintext columns and zero FTS5 tables.
 public actor VaultDatabaseStore: VaultSearchableStore {
     public let databaseURL: URL
-    nonisolated(unsafe) private var db: OpaquePointer?
+    nonisolated(unsafe) private var database: OpaquePointer?
     private let crypto: VaultCrypto
     private let sessionManager: VaultSessionManager?
     private let fallbackRealKey: Data
@@ -32,20 +32,20 @@ public actor VaultDatabaseStore: VaultSearchableStore {
         self.fallbackDecoyKey = (try? concreteCrypto.randomBytes(count: VaultCrypto.keyByteCount))
             ?? Data(repeating: 0x7E, count: VaultCrypto.keyByteCount)
         let handle = try SQLiteSupport.openDatabase(at: databaseURL)
-        self.db = handle
+        self.database = handle
         try Self.configureSchema(on: handle)
         SQLiteSupport.applyCompleteFileProtection(to: databaseURL)
     }
 
     deinit {
-        if let db {
-            sqlite3_close(db)
+        if let database {
+            sqlite3_close(database)
         }
     }
 
-    private static func configureSchema(on db: OpaquePointer) throws {
-        try SQLiteSupport.execute("PRAGMA secure_delete = ON;", on: db)
-        try SQLiteSupport.execute("PRAGMA journal_mode = WAL;", on: db)
+    private static func configureSchema(on database: OpaquePointer) throws {
+        try SQLiteSupport.execute("PRAGMA secure_delete = ON;", on: database)
+        try SQLiteSupport.execute("PRAGMA journal_mode = WAL;", on: database)
         try SQLiteSupport.execute(
             """
             CREATE TABLE IF NOT EXISTS vault_notes (
@@ -55,13 +55,13 @@ public actor VaultDatabaseStore: VaultSearchableStore {
                 updated_at REAL NOT NULL
             );
             """,
-            on: db
+            on: database
         )
     }
 
     private func requireDB() throws -> OpaquePointer {
-        guard let db else { throw CoreStorageError.databaseError("Vault DB closed") }
-        return db
+        guard let database else { throw CoreStorageError.databaseError("Vault DB closed") }
+        return database
     }
 
     private func resolveMasterKey(for grant: VaultAccessGrant) throws -> ZeroizableData {
@@ -116,7 +116,7 @@ public actor VaultDatabaseStore: VaultSearchableStore {
         guard sqlite3_step(stmt) == SQLITE_DONE else {
             throw CoreStorageError.databaseError(String(cString: sqlite3_errmsg(conn)))
         }
-        SQLiteSupport.checkpointTruncate(db: conn)
+        SQLiteSupport.checkpointTruncate(database: conn)
         SQLiteSupport.applyCompleteFileProtection(to: databaseURL)
     }
 
@@ -173,7 +173,7 @@ public actor VaultDatabaseStore: VaultSearchableStore {
         try SQLiteSupport.bindText(id.uuidString, at: 1, in: stmt)
         try SQLiteSupport.bindText(scopeTag(for: grant), at: 2, in: stmt)
         _ = sqlite3_step(stmt)
-        SQLiteSupport.checkpointTruncate(db: conn)
+        SQLiteSupport.checkpointTruncate(database: conn)
         try SQLiteSupport.execute("VACUUM;", on: conn)
     }
 

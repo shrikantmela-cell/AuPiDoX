@@ -124,20 +124,20 @@ final class MemoryZeroizerTests: XCTestCase {
     }
 
     func testConstantTimeEqual() {
-        let a = Data([0x01, 0x02, 0x03, 0x04])
-        let b = Data([0x01, 0x02, 0x03, 0x04])
+        let first = Data([0x01, 0x02, 0x03, 0x04])
+        let second = Data([0x01, 0x02, 0x03, 0x04])
         let diffFirst = Data([0x00, 0x02, 0x03, 0x04])
         let diffLast = Data([0x01, 0x02, 0x03, 0x05])
         let diffLen = Data([0x01, 0x02, 0x03])
 
-        XCTAssertTrue(MemoryZeroizer.constantTimeEqual(a, b))
+        XCTAssertTrue(MemoryZeroizer.constantTimeEqual(first, second))
         XCTAssertTrue(MemoryZeroizer.constantTimeEqual(Data(), Data()))
-        XCTAssertFalse(MemoryZeroizer.constantTimeEqual(a, diffFirst))
-        XCTAssertFalse(MemoryZeroizer.constantTimeEqual(a, diffLast))
-        XCTAssertFalse(MemoryZeroizer.constantTimeEqual(a, diffLen))
+        XCTAssertFalse(MemoryZeroizer.constantTimeEqual(first, diffFirst))
+        XCTAssertFalse(MemoryZeroizer.constantTimeEqual(first, diffLast))
+        XCTAssertFalse(MemoryZeroizer.constantTimeEqual(first, diffLen))
 
-        XCTAssertTrue(MemoryZeroizer.constantTimeEqual([UInt8](a), [UInt8](b)))
-        XCTAssertFalse(MemoryZeroizer.constantTimeEqual([UInt8](a), [UInt8](diffLast)))
-        XCTAssertFalse(MemoryZeroizer.constantTimeEqual([UInt8](a), [UInt8](diffLen)))
+        XCTAssertTrue(MemoryZeroizer.constantTimeEqual([UInt8](first), [UInt8](second)))
+        XCTAssertFalse(MemoryZeroizer.constantTimeEqual([UInt8](first), [UInt8](diffLast)))
+        XCTAssertFalse(MemoryZeroizer.constantTimeEqual([UInt8](first), [UInt8](diffLen)))
     }
 }

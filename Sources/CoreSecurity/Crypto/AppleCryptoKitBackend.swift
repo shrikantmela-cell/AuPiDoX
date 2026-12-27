@@ -101,18 +101,18 @@ internal enum AppleCryptoKitBackend {
             var bigEndianIndex = UInt32(blockIndex).bigEndian
             withUnsafeBytes(of: &bigEndianIndex) { blockInput.append(contentsOf: $0) }
 
-            var u = Data(HMAC<SHA256>.authenticationCode(for: blockInput, using: prfKey))
-            var t = u
+            var uBlock = Data(HMAC<SHA256>.authenticationCode(for: blockInput, using: prfKey))
+            var tAccum = uBlock
 
             if iterations > 1 {
                 for _ in 2...iterations {
-                    u = Data(HMAC<SHA256>.authenticationCode(for: u, using: prfKey))
-                    for i in 0..<hashLen {
-                        t[i] ^= u[i]
+                    uBlock = Data(HMAC<SHA256>.authenticationCode(for: uBlock, using: prfKey))
+                    for idx in 0..<hashLen {
+                        tAccum[idx] ^= uBlock[idx]
                     }
                 }
             }
-            derived.append(t)
+            derived.append(tAccum)
         }
 
         return Data(derived.prefix(keyByteCount))

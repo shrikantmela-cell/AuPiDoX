@@ -10,7 +10,7 @@ internal enum LinuxOpenSSLBackend {
         outputByteCount: Int
     ) throws -> Data {
         var out = [UInt8](repeating: 0, count: outputByteCount)
-        let rc = ikm.withUnsafeBytes { ikmBuf in
+        let statusCode = ikm.withUnsafeBytes { ikmBuf in
             salt.withUnsafeBytes { saltBuf in
                 info.withUnsafeBytes { infoBuf in
                     out.withUnsafeMutableBytes { outBuf in
@@ -28,7 +28,7 @@ internal enum LinuxOpenSSLBackend {
                 }
             }
         }
-        guard rc == 1 else {
+        guard statusCode == 1 else {
             MemoryZeroizer.zeroize(&out)
             throw VaultCryptoError.keyDerivationFailed
         }
@@ -46,7 +46,7 @@ internal enum LinuxOpenSSLBackend {
         var ciphertext = [UInt8](repeating: 0, count: plaintext.count)
         var tag = [UInt8](repeating: 0, count: VaultCrypto.tagByteCount)
 
-        let rc = key.withUnsafeBytes { keyBuf in
+        let statusCode = key.withUnsafeBytes { keyBuf in
             nonce.withUnsafeBytes { nonceBuf in
                 aad.withUnsafeBytes { aadBuf in
                     plaintext.withUnsafeBytes { ptBuf in
@@ -72,7 +72,7 @@ internal enum LinuxOpenSSLBackend {
             }
         }
 
-        guard rc == 1 else {
+        guard statusCode == 1 else {
             MemoryZeroizer.zeroize(&ciphertext)
             MemoryZeroizer.zeroize(&tag)
             throw VaultCryptoError.encryptionFailed
@@ -110,7 +110,7 @@ internal enum LinuxOpenSSLBackend {
         let aad = associatedData ?? Data()
         var plaintext = [UInt8](repeating: 0, count: ciphertextData.count)
 
-        let rc = key.withUnsafeBytes { keyBuf in
+        let statusCode = key.withUnsafeBytes { keyBuf in
             nonceData.withUnsafeBytes { nonceBuf in
                 aad.withUnsafeBytes { aadBuf in
                     ciphertextData.withUnsafeBytes { ctBuf in
@@ -136,7 +136,7 @@ internal enum LinuxOpenSSLBackend {
             }
         }
 
-        guard rc == 1 else {
+        guard statusCode == 1 else {
             MemoryZeroizer.zeroize(&plaintext)
             throw VaultCryptoError.authenticationFailed
         }
@@ -159,7 +159,7 @@ internal enum LinuxOpenSSLBackend {
         }
 
         var out = [UInt8](repeating: 0, count: keyByteCount)
-        let rc = password.withUnsafeBytes { passBuf in
+        let statusCode = password.withUnsafeBytes { passBuf in
             salt.withUnsafeBytes { saltBuf in
                 out.withUnsafeMutableBytes { outBuf in
                     copenssl_pbkdf2_hmac_sha256(
@@ -174,7 +174,7 @@ internal enum LinuxOpenSSLBackend {
                 }
             }
         }
-        guard rc == 1 else {
+        guard statusCode == 1 else {
             MemoryZeroizer.zeroize(&out)
             throw VaultCryptoError.keyDerivationFailed
         }
@@ -187,13 +187,13 @@ internal enum LinuxOpenSSLBackend {
             return Data()
         }
         var out = [UInt8](repeating: 0, count: count)
-        let rc = out.withUnsafeMutableBytes { outBuf in
+        let statusCode = out.withUnsafeMutableBytes { outBuf in
             copenssl_random_bytes(
                 outBuf.baseAddress?.assumingMemoryBound(to: UInt8.self),
                 outBuf.count
             )
         }
-        guard rc == 1 else {
+        guard statusCode == 1 else {
             MemoryZeroizer.zeroize(&out)
             throw VaultCryptoError.randomGenerationFailed
         }

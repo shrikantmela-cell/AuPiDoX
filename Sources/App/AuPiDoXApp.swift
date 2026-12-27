@@ -38,6 +38,7 @@ struct AuPiDoXApp: App {
     @State private var draftSelfDestruct: SelfDestructTimer?
     @State private var draftSnapshots: [NoteVersionSnapshot] = []
     @State private var refreshID = UUID()
+    @State private var appAlertMessage: String?
 
     private let mainDB: MainDatabaseStore
     private let vaultDB: VaultDatabaseStore
@@ -117,6 +118,17 @@ struct AuPiDoXApp: App {
                 if showPrivacyBlur {
                     privacyShieldOverlay
                 }
+            }
+            .alert(
+                "Storage Error",
+                isPresented: Binding(
+                    get: { appAlertMessage != nil },
+                    set: { if !$0 { appAlertMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) { appAlertMessage = nil }
+            } message: {
+                Text(appAlertMessage ?? "")
             }
             .task {
                 await storeManager.startTransactionListener()
@@ -282,32 +294,46 @@ struct AuPiDoXApp: App {
             expiresAt: expiresAt,
             updatedAt: now
         )
-        try? await mainDB.saveNote(note)
-        if let vec = OnDeviceSemanticEmbedder().embed(text: "\(note.title) \(note.body)") {
-            try? await mainDB.saveSemanticVector(vec, for: note.id)
+        do {
+            try await mainDB.saveNote(note)
+            if let vec = OnDeviceSemanticEmbedder().embed(text: "\(note.title) \(note.body)") {
+                try await mainDB.saveSemanticVector(vec, for: note.id)
+            }
+            await syncWidgetSnapshot()
+            showEditor = false
+            refreshID = UUID()
+        } catch {
+            appAlertMessage = "Could not save note to device storage. Your edits are preserved."
         }
-        await syncWidgetSnapshot()
-        showEditor = false
-        refreshID = UUID()
     }
 
     private func deleteEditingNote() async {
-        if let id = editingNoteID {
-            try? await mainDB.moveToTrash(noteID: id)
-            await syncWidgetSnapshot()
+        guard let id = editingNoteID else {
+            showEditor = false
+            return
         }
-        showEditor = false
-        refreshID = UUID()
+        do {
+            try await mainDB.moveToTrash(noteID: id)
+            await syncWidgetSnapshot()
+            showEditor = false
+            refreshID = UUID()
+        } catch {
+            appAlertMessage = "Could not move note to trash. Please try again."
+        }
     }
 
     private func moveEditingNoteToVault() async {
         guard let id = editingNoteID else { return }
         if let grant = sessionManager.activeGrant {
             let mover = NoteMover(mainStore: mainDB, vaultStore: vaultDB)
-            try? await mover.moveToVault(noteID: id, grant: grant)
-            await syncWidgetSnapshot()
-            showEditor = false
-            refreshID = UUID()
+            do {
+                try await mover.moveToVault(noteID: id, grant: grant)
+                await syncWidgetSnapshot()
+                showEditor = false
+                refreshID = UUID()
+            } catch {
+                appAlertMessage = "Could not seal note into Secret Vault."
+            }
         } else {
             showEditor = false
             showVault = true

@@ -20,13 +20,13 @@ internal enum SQLiteSupport {
         var handle: OpaquePointer?
         let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
         let code = sqlite3_open_v2(url.path, &handle, flags, nil)
-        guard code == SQLITE_OK, let db = handle else {
+        guard code == SQLITE_OK, let database = handle else {
             let msg = handle.flatMap { String(cString: sqlite3_errmsg($0)) } ?? "sqlite3_open_v2 failed (\(code))"
             if let handle { sqlite3_close(handle) }
             throw CoreStorageError.databaseError(msg)
         }
         applyCompleteFileProtection(to: url)
-        return db
+        return database
     }
 
     static func applyCompleteFileProtection(to url: URL) {
@@ -42,49 +42,49 @@ internal enum SQLiteSupport {
         #endif
     }
 
-    static func execute(_ sql: String, on db: OpaquePointer) throws {
+    static func execute(_ sql: String, on database: OpaquePointer) throws {
         var errPtr: UnsafeMutablePointer<CChar>?
-        let rc = sqlite3_exec(db, sql, nil, nil, &errPtr)
-        if rc != SQLITE_OK {
-            let msg = errPtr.map { String(cString: $0) } ?? String(cString: sqlite3_errmsg(db))
+        let statusCode = sqlite3_exec(database, sql, nil, nil, &errPtr)
+        if statusCode != SQLITE_OK {
+            let msg = errPtr.map { String(cString: $0) } ?? String(cString: sqlite3_errmsg(database))
             sqlite3_free(errPtr)
             throw CoreStorageError.databaseError(msg)
         }
     }
 
-    static func prepare(_ sql: String, on db: OpaquePointer) throws -> OpaquePointer {
+    static func prepare(_ sql: String, on database: OpaquePointer) throws -> OpaquePointer {
         var stmt: OpaquePointer?
-        let rc = sqlite3_prepare_v2(db, sql, -1, &stmt, nil)
-        guard rc == SQLITE_OK, let compiled = stmt else {
-            let msg = String(cString: sqlite3_errmsg(db))
+        let statusCode = sqlite3_prepare_v2(database, sql, -1, &stmt, nil)
+        guard statusCode == SQLITE_OK, let compiled = stmt else {
+            let msg = String(cString: sqlite3_errmsg(database))
             throw CoreStorageError.databaseError(msg)
         }
         return compiled
     }
 
     static func bindText(_ value: String?, at index: Int32, in stmt: OpaquePointer) throws {
-        let rc: Int32
+        let statusCode: Int32
         if let value {
-            rc = value.withCString { cStr in
+            statusCode = value.withCString { cStr in
                 sqlite3_bind_text(stmt, index, cStr, -1, transientDestructor)
             }
         } else {
-            rc = sqlite3_bind_null(stmt, index)
+            statusCode = sqlite3_bind_null(stmt, index)
         }
-        guard rc == SQLITE_OK else {
-            throw CoreStorageError.databaseError("bindText failed (\(rc))")
+        guard statusCode == SQLITE_OK else {
+            throw CoreStorageError.databaseError("bindText failed (\(statusCode))")
         }
     }
 
     static func bindBlob(_ data: Data, at index: Int32, in stmt: OpaquePointer) throws {
-        let rc: Int32 = data.withUnsafeBytes { raw in
+        let statusCode: Int32 = data.withUnsafeBytes { raw in
             if data.isEmpty {
                 return sqlite3_bind_blob(stmt, index, nil, 0, transientDestructor)
             }
             return sqlite3_bind_blob(stmt, index, raw.baseAddress, Int32(data.count), transientDestructor)
         }
-        guard rc == SQLITE_OK else {
-            throw CoreStorageError.databaseError("bindBlob failed (\(rc))")
+        guard statusCode == SQLITE_OK else {
+            throw CoreStorageError.databaseError("bindBlob failed (\(statusCode))")
         }
     }
 
@@ -105,7 +105,7 @@ internal enum SQLiteSupport {
         return Data(bytes: ptr, count: max(length, 0))
     }
 
-    static func checkpointTruncate(db: OpaquePointer) {
-        _ = sqlite3_wal_checkpoint_v2(db, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
+    static func checkpointTruncate(database: OpaquePointer) {
+        _ = sqlite3_wal_checkpoint_v2(database, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
     }
 }
