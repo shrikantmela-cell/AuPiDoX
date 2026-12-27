@@ -1,5 +1,6 @@
 import XCTest
 
+@MainActor
 final class AuPiDoXUITests: XCTestCase {
     func testLaunchAndCoreHomeVaultSettingsPaywallAccessibilityJourneys() throws {
         #if os(iOS)
