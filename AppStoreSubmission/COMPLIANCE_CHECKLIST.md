@@ -9,4 +9,4 @@
 | 5 | Design, Performance & Accessibility (Guidelines 2.1 & 4.0; EN, ES, AR RTL, HI, FR, DE) | `Sources/Resources/Localizable.xcstrings`, VoiceOver & Dynamic Type | Verified locally |
 | 6 | Export Compliance (`ITSAppUsesNonExemptEncryption=false`) | `Sources/Resources/Info.plist`, `EXPORT_COMPLIANCE.md` | Documented |
 | 7 | Dual-Boundary Search & Zero-Core Widgets Isolation | `scripts/check_isolation.sh`, `CoreSearchTests` | Verified statically |
-| 8 | Xcode Simulator Build & `xcodebuild test` | `.github/workflows/ios-ci.yml` (`macos-15`) | Ready for macOS CI |
+| 8 | Xcode Simulator Build & `xcodebuild test` | `.github/workflows/ios-ci.yml` (`macos-15`) | Passed (macOS-15 iOS CI run 52179809049) |

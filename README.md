@@ -105,10 +105,11 @@ Verified on **Linux Swift 6.0.3**, **`E2ESuite` (460/460 Specs)**, and **GitHub 
 | `scripts/validate_compliance.sh` | Passed |
 | `E2ESuite/run_e2e.sh --self-check` | 30 / 30 passed |
 | `E2ESuite/run_e2e.sh --tier all` | 460 / 460 passed (T1–T4) |
-| `SwiftE2EHarness` + `SecurityHarness` | 25 / 25 passed |
-| `CoreSecurityTests` | 46 / 46 passed |
-| `CoreStorageTests`, `CoreSearchTests`, `CoreAITests`, `CoreMonetizationTests` | All passed |
-| `AuPiDoXUITests` (app + embedded widget launch) | Verified |
+| `SwiftE2EHarness` + `SecurityHarness` | 25 / 25 passed (`17 + 8`) |
+| `CoreSecurityTests` | 42 / 42 passed (Linux SwiftPM & iOS Simulator) |
+| `CoreStorageTests`, `CoreSearchTests`, `CoreAITests`, `CoreMonetizationTests` | 10 / 10 passed (`3 + 2 + 3 + 2`; `52 / 52` unit tests total) |
+| `AuPiDoXUITests` (app + embedded widget launch) | 1 / 1 passed on `macos-15` iOS Simulator |
+| `swiftlint --strict` | 0 violations in 53 files |
 
 ---
 
@@ -116,6 +117,8 @@ Verified on **Linux Swift 6.0.3**, **`E2ESuite` (460/460 Specs)**, and **GitHub 
 
 - [FAQ.md](FAQ.md) — Answers on security, Dual-Boundary Search, Vault & Decoy PIN, pricing, backups, and building without a Mac.
 - [AppStoreSubmission/](AppStoreSubmission/) — Compliance checklist, Privacy Policy & Trust Charter, Export Compliance, and Store Metadata.
+- [docs/NOTES_APP_MASTER_PLAN.md](docs/NOTES_APP_MASTER_PLAN.md), [docs/PROJECT.md](docs/PROJECT.md), [docs/TEST_INFRA.md](docs/TEST_INFRA.md) — Master architecture plan, module spec, and test infrastructure mirror.
+- [scripts/sync_local_mac.sh](scripts/sync_local_mac.sh) — Helper script to keep a local Mac/laptop clone synced with `origin/main`.
 - [project.yml](project.yml) — Canonical XcodeGen specification (run `xcodegen generate --spec project.yml` on macOS).
 - [Package.swift](Package.swift) — Swift 6.0 SwiftPM manifest for cross-platform Core modules.
 
