@@ -1,6 +1,28 @@
+# SwiftPM
 .build/
-.DS_Store
+**/.build/
+.swiftpm/
+**/.swiftpm/
+Package.resolved
+**/Package.resolved
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Xcode & Apple
 DerivedData/
 *.xcuserstate
-*.xcuserdata/
-*.swiftpm/
+xcuserdata/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
+*.swp

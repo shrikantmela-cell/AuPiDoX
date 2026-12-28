@@ -5,26 +5,40 @@ import CoreSecurity
 import CoreStorage
 import DesignSystem
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 public struct HomeView: View {
-    @State private var searchText = ""
-    @State private var isTasksSelected = false
-    @State private var isGridLayout = true
-    @State private var selectedFolder = "All"
-    @State private var notes: [Note] = []
-    @State private var tasks: [QuickTask] = []
-    @State private var newTaskTitle = ""
-    @State private var searchHits: [MainSearchHit] = []
-    @State private var errorMessage: String?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    @FocusState private var searchFocused: Bool
+    @State var searchText = ""
+    @State var isTasksSelected = false
+    @State var isGridLayout = true
+    @State var selectedFolder = "All"
+    @State var notes: [Note] = []
+    @State var trashedNotes: [Note] = []
+    @State var customFolders: [NoteFolder] = []
+    @State var tasks: [QuickTask] = []
+    @State var newTaskTitle = ""
+    @State var searchHits: [MainSearchHit] = []
+    @State var errorMessage: String?
+    @State var showNewFolderSheet = false
+    @State var showTrashSheet = false
+    @State var showPermissionAlert = false
 
-    private let folders = ["All", "Pinned", "Personal", "Work"]
-    private let mainDB: MainDatabase
-    private let searchService: MainSearchService
-    private let onOpenVault: () -> Void
-    private let onOpenSettings: () -> Void
-    private let onCreateNote: () -> Void
-    private let onSelectNote: (Note) -> Void
-    private let onDataChanged: () -> Void
+    let builtInFolders = ["All", "Pinned", "Personal", "Work", "Archive"]
+    let mainDB: MainDatabase
+    let searchService: MainSearchService
+    let onOpenVault: () -> Void
+    let onOpenSettings: () -> Void
+    let onCreateNote: () -> Void
+    let onVoiceCapture: () -> Void
+    let onScanDocument: () -> Void
+    let onSelectNote: (Note) -> Void
+    let onMoveToVault: (Note) -> Void
+    let onDataChanged: () -> Void
 
     public init(
         mainDB: MainDatabase,
@@ -32,7 +46,10 @@ public struct HomeView: View {
         onOpenVault: @escaping () -> Void,
         onOpenSettings: @escaping () -> Void,
         onCreateNote: @escaping () -> Void,
+        onVoiceCapture: @escaping () -> Void = {},
+        onScanDocument: @escaping () -> Void = {},
         onSelectNote: @escaping (Note) -> Void,
+        onMoveToVault: @escaping (Note) -> Void = { _ in },
         onDataChanged: @escaping () -> Void
     ) {
         self.mainDB = mainDB
@@ -40,8 +57,20 @@ public struct HomeView: View {
         self.onOpenVault = onOpenVault
         self.onOpenSettings = onOpenSettings
         self.onCreateNote = onCreateNote
+        self.onVoiceCapture = onVoiceCapture
+        self.onScanDocument = onScanDocument
         self.onSelectNote = onSelectNote
+        self.onMoveToVault = onMoveToVault
         self.onDataChanged = onDataChanged
+    }
+
+    private var gridColumns: [GridItem] {
+        let count = horizontalSizeClass == .regular ? 3 : 2
+        return Array(repeating: GridItem(.flexible()), count: count)
+    }
+
+    private var folderNames: [String] {
+        builtInFolders + customFolders.map(\.name)
     }
 
     private var filteredNotes: [Note] {
@@ -54,28 +83,31 @@ public struct HomeView: View {
         }
         switch selectedFolder {
         case "Pinned":
-            return base.filter(\.isPinned)
+            return base.filter { $0.isPinned && !$0.isArchived }
         case "Personal":
-            return base.filter { $0.tags.contains("personal") }
+            return base.filter { $0.tags.contains("personal") && !$0.isArchived }
         case "Work":
-            return base.filter { $0.tags.contains("work") }
+            return base.filter { $0.tags.contains("work") && !$0.isArchived }
+        case "Archive":
+            return base.filter(\.isArchived)
+        case "All":
+            return base.filter { !$0.isArchived }
         default:
-            return base
+            let matchFolder = customFolders.first { $0.name == selectedFolder }
+            return base.filter { $0.folderID == matchFolder?.id && !$0.isArchived }
         }
     }
 
     public var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 if let errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.white)
-                        .padding(8)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.red.opacity(0.85))
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .padding(.horizontal)
+                    errorBanner(errorMessage)
+                }
+
+                let digest = DailyDigestBuilder().buildDigest(unlockedTasks: tasks)
+                if digest.pendingCount > 0 && !isTasksSelected {
+                    HomeDigestBannerView(digest: digest)
                 }
 
                 Picker("View", selection: $isTasksSelected) {
@@ -98,28 +130,78 @@ public struct HomeView: View {
                     notesSection
                 }
             }
-            .searchable(text: $searchText, prompt: "Search notes...")
-            .onChange(of: searchText) {
-                Task { await runSearch() }
-            }
+            .background(colorScheme == .dark ? MiTheme.oledBlack : Color(.systemGroupedBackground))
+            .searchable(text: $searchText, prompt: "Search unlocked notes...")
+            .focused($searchFocused)
+            .onChange(of: searchText) { Task { await runSearch() } }
             .task { await reloadData() }
             .toolbar { homeToolbar }
-            .overlay(alignment: .bottomTrailing) {
-                if !isTasksSelected {
-                    Button(action: onCreateNote) {
-                        Image(systemName: "plus")
-                            .font(.title2.bold())
-                            .padding(18)
-                            .background(MiTheme.brandGold)
-                            .foregroundStyle(.white)
-                            .clipShape(Circle())
+            .overlay(alignment: .bottomTrailing) { floatingActionControls }
+            .sheet(isPresented: $showNewFolderSheet) {
+                HomeFolderCreationSheet { name in
+                    Task {
+                        _ = try? await mainDB.createFolder(name: name)
+                        await reloadData()
                     }
-                    .padding()
-                    .accessibilityLabel("New Note")
                 }
+            }
+            .sheet(isPresented: $showTrashSheet) {
+                HomeTrashSheet(
+                    trashedNotes: trashedNotes,
+                    onRestore: { id in Task { await restoreTrashed(id) } },
+                    onShred: { id in Task { await shredTrashed(id) } }
+                )
+            }
+            .alert("Permission Required", isPresented: $showPermissionAlert) {
+                Button("Open Settings") { openAppSettings() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Enable Microphone, Speech, or Camera in iOS Settings to use live capture.")
             }
             .navigationTitle("AuPiDoX")
         }
+    }
+
+    private func errorBanner(_ message: String) -> some View {
+        Text(message)
+            .font(.caption)
+            .foregroundStyle(.white)
+            .padding(8)
+            .frame(maxWidth: .infinity)
+            .background(Color.red.opacity(0.85))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal)
+    }
+
+    private var floatingActionControls: some View {
+        HStack(spacing: 12) {
+            if !isTasksSelected {
+                Menu {
+                    Button { onCreateNote() } label: { Label("New Note", systemImage: "square.and.pencil") }
+                    Button { onVoiceCapture() } label: { Label("Voice Note", systemImage: "mic.fill") }
+                    Button { onScanDocument() } label: { Label("Scan Document", systemImage: "camera.viewfinder") }
+                } label: {
+                    Image(systemName: "waveform.and.magnifyingglass")
+                        .font(.callout.bold())
+                        .padding(14)
+                        .background(MiTheme.royalNavy)
+                        .foregroundStyle(.white)
+                        .clipShape(Circle())
+                }
+                .accessibilityLabel("Voice or Scan Capture")
+
+                Button(action: onCreateNote) {
+                    Image(systemName: "plus")
+                        .font(.title2.bold())
+                        .padding(18)
+                        .background(MiTheme.brandGold)
+                        .foregroundStyle(.white)
+                        .clipShape(Circle())
+                }
+                .accessibilityLabel("New Note")
+            }
+        }
+        .padding()
     }
 
     @ToolbarContentBuilder
@@ -127,6 +209,10 @@ public struct HomeView: View {
         ToolbarItem(placement: .topBarLeading) {
             Button(action: onOpenVault) { Image(systemName: "lock.shield") }
                 .accessibilityLabel("Secret Vault")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { showTrashSheet = true } label: { Image(systemName: "trash") }
+                .accessibilityLabel("Recently Deleted")
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button {
@@ -144,32 +230,20 @@ public struct HomeView: View {
 
     private var notesSection: some View {
         VStack(spacing: 10) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(folders, id: \.self) { folder in
-                        Button(folder) {
-                            withAnimation(.easeInOut(duration: 0.18)) { selectedFolder = folder }
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(selectedFolder == folder ? MiTheme.royalNavy : .secondary.opacity(0.2))
-                        .accessibilityLabel("Folder \(folder)")
-                    }
-                }
-                .padding(.horizontal)
-            }
-
+            folderStrip
             if filteredNotes.isEmpty {
                 ContentUnavailableView(
                     "No Notes Yet",
                     systemImage: "note.text",
-                    description: Text("Tap + to start writing privately on-device.")
+                    description: Text("Tap + to write privately, or pull down to unlock Secret Vault.")
                 )
             } else if isGridLayout {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    LazyVGrid(columns: gridColumns, spacing: 12) {
                         ForEach(filteredNotes) { note in
                             Button { onSelectNote(note) } label: { HomeNoteCardView(note: note) }
                                 .buttonStyle(.plain)
+                                .contextMenu { noteContextActions(for: note) }
                         }
                     }
                     .padding(.horizontal)
@@ -184,64 +258,65 @@ public struct HomeView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button { Task { await togglePin(note) } } label: {
+                            Label(note.isPinned ? "Unpin" : "Pin", systemImage: "pin")
+                        }
+                        .tint(MiTheme.brandGold)
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) { Task { await trashNote(note.id) } } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        Button { Task { await toggleArchive(note) } } label: {
+                            Label("Archive", systemImage: "archivebox")
+                        }
+                        .tint(.indigo)
+                        Button { onMoveToVault(note) } label: {
+                            Label("Vault", systemImage: "lock.fill")
+                        }
+                        .tint(MiTheme.royalNavy)
+                    }
                 }
                 .refreshable { onOpenVault() }
             }
         }
     }
 
-    private func addTask(_ title: String) {
-        Task {
-            do {
-                try await mainDB.saveTask(QuickTask(title: title))
-                await reloadData()
-                onDataChanged()
-            } catch { errorMessage = "Could not save task." }
+    private var folderStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(folderNames, id: \.self) { folder in
+                    Button(folder) {
+                        withAnimation(.easeInOut(duration: 0.18)) { selectedFolder = folder }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(selectedFolder == folder ? MiTheme.royalNavy : .secondary.opacity(0.2))
+                    .accessibilityLabel("Folder \(folder)")
+                }
+                Button { showNewFolderSheet = true } label: {
+                    Label("Folder", systemImage: "folder.badge.plus")
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("New Folder")
+            }
+            .padding(.horizontal)
         }
     }
 
-    private func toggleTask(_ task: QuickTask) {
-        Task {
-            var updated = task
-            updated.isCompleted.toggle()
-            do {
-                try await mainDB.saveTask(updated)
-                await reloadData()
-                onDataChanged()
-            } catch { errorMessage = "Could not update task." }
+    @ViewBuilder
+    private func noteContextActions(for note: Note) -> some View {
+        Button { Task { await togglePin(note) } } label: {
+            Label(note.isPinned ? "Unpin" : "Pin", systemImage: "pin")
         }
-    }
-
-    private func deleteTasks(_ offsets: IndexSet) {
-        let toDelete = offsets.map { tasks[$0].id }
-        Task {
-            for id in toDelete { try? await mainDB.deleteTask(id: id) }
-            await reloadData()
-            onDataChanged()
+        Button { Task { await toggleArchive(note) } } label: {
+            Label(note.isArchived ? "Unarchive" : "Archive", systemImage: "archivebox")
         }
-    }
-
-    public func reloadData() async {
-        do {
-            notes = try await mainDB.fetchAllNotes(includeDeleted: false)
-            tasks = try await mainDB.fetchTasks()
-            await runSearch()
-            errorMessage = nil
-        } catch { errorMessage = "Failed to load stored notes." }
-    }
-
-    private func runSearch() async {
-        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            searchHits = []
-            return
+        Button { onMoveToVault(note) } label: {
+            Label("Move to Vault", systemImage: "lock.fill")
         }
-        do {
-            searchHits = try await searchService.search(query: trimmed)
-            errorMessage = nil
-        } catch {
-            searchHits = []
-            errorMessage = "Search failed. Please try again."
+        Button(role: .destructive) { Task { await trashNote(note.id) } } label: {
+            Label("Move to Trash", systemImage: "trash")
         }
     }
 }

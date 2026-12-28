@@ -1,9 +1,9 @@
 // swift-tools-version: 6.0
+
 import PackageDescription
 
 let package = Package(
-    name: "MiVaultNotes",
-    defaultLocalization: "en",
+    name: "AuPiDoX",
     platforms: [
         .iOS(.v17),
         .macOS(.v14)
@@ -15,27 +15,20 @@ let package = Package(
         .library(name: "CoreAI", targets: ["CoreAI"]),
         .library(name: "CoreMonetization", targets: ["CoreMonetization"])
     ],
-    dependencies: [],
     targets: [
-        // Linux-only system library bridges (zero third-party dependencies).
+        // Level 0: Linux-only C systemLibrary shims (never linked on Apple/Xcode)
         .systemLibrary(
             name: "CSQLiteLinux",
             path: "Sources/CSQLiteLinux",
-            pkgConfig: "sqlite3",
-            providers: [
-                .apt(["libsqlite3-dev"])
-            ]
+            pkgConfig: "sqlite3"
         ),
         .systemLibrary(
             name: "COpenSSLLinux",
             path: "Sources/COpenSSLLinux",
-            pkgConfig: "libcrypto",
-            providers: [
-                .apt(["libssl-dev"])
-            ]
+            pkgConfig: "libcrypto"
         ),
 
-        // Level 1: Leaves
+        // Level 1: Leaf Core Modules
         .target(
             name: "CoreSecurity",
             dependencies: [
@@ -54,7 +47,7 @@ let package = Package(
             path: "Sources/CoreMonetization"
         ),
 
-        // Level 2: Storage (depends on CoreSecurity + SQLite3)
+        // Level 2: Storage (depends on CoreSecurity + CSQLiteLinux on Linux)
         .target(
             name: "CoreStorage",
             dependencies: [
@@ -64,7 +57,7 @@ let package = Package(
             path: "Sources/CoreStorage"
         ),
 
-        // Level 3: Search (Dual-Boundary isolation over CoreStorage, CoreSecurity, CoreAI)
+        // Level 3: Dual-Boundary Search
         .target(
             name: "CoreSearch",
             dependencies: [
@@ -75,7 +68,7 @@ let package = Package(
             path: "Sources/CoreSearch"
         ),
 
-        // Unit Test Targets
+        // Unit Test Suites
         .testTarget(
             name: "CoreSecurityTests",
             dependencies: ["CoreSecurity"],
@@ -101,6 +94,5 @@ let package = Package(
             dependencies: ["CoreMonetization"],
             path: "Tests/CoreMonetizationTests"
         )
-    ],
-    swiftLanguageModes: [.v6]
+    ]
 )

@@ -26,8 +26,8 @@ jobs:
           bash scripts/validate_compliance.sh
 
   ios-build-and-test:
-    name: Build, Test & Compliance (macOS-26-intel)
-    runs-on: macos-26-intel
+    name: Build, Test & Compliance (macOS-15)
+    runs-on: macos-15
     timeout-minutes: 60
 
     steps:
@@ -42,6 +42,7 @@ jobs:
 
       - name: Run isolation & compliance scripts
         run: |
+          python3 -m pip install --quiet --break-system-packages pyyaml || python3 -m pip install --quiet pyyaml
           bash scripts/check_isolation.sh
           bash scripts/validate_compliance.sh
 
@@ -78,8 +79,8 @@ jobs:
           xcrun simctl boot "$SIM_ID" || true
           xcrun simctl bootstatus "$SIM_ID" -b
           xcodebuild test \
-            -project MiVaultNotes.xcodeproj \
-            -scheme MiVaultNotes \
+            -project AuPiDoX.xcodeproj \
+            -scheme AuPiDoX \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
             -only-testing:CoreSecurityTests \
             -only-testing:CoreStorageTests \
@@ -88,10 +89,10 @@ jobs:
             -only-testing:CoreMonetizationTests \
             CODE_SIGNING_ALLOWED=NO
           xcodebuild test \
-            -project MiVaultNotes.xcodeproj \
-            -scheme MiVaultNotes \
+            -project AuPiDoX.xcodeproj \
+            -scheme AuPiDoX \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
-            -only-testing:MiVaultNotesUITests \
+            -only-testing:AuPiDoXUITests \
             -retry-tests-on-failure \
             -test-iterations 2 \
             CODE_SIGNING_ALLOWED=NO

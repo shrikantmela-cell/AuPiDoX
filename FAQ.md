@@ -44,7 +44,7 @@ You can configure an optional secondary **Decoy PIN** alongside your real Vault 
 - **Clipboard:** `ClipboardGuard` automatically clears sensitive text copied from the Vault after **30 seconds** if the clipboard `changeCount` has not changed.
 
 ### Can Home Screen Widgets expose Vault notes?
-**No.** The `MiVaultNotesWidgets` extension links **zero** `Core*` modules (enforced by `scripts/check_isolation.sh` and `.swiftlint.yml`) and reads only a sanitized `widget_snapshot.json` file that filters strictly to `.main`, non-deleted notes.
+**No.** The `AuPiDoXWidgets` extension links **zero** `Core*` modules (enforced by `scripts/check_isolation.sh` and `.swiftlint.yml`) and reads only a sanitized `widget_snapshot.json` file that filters strictly to `.main`, non-deleted notes.
 
 ### What is the `.vaultbackup` archive format?
 `EncryptedBackupArchive` uses a versioned `APDXBKP1` binary format:
@@ -95,7 +95,7 @@ In the current MVP codebase, `MainDatabase` and `VaultDatabase` use in-memory ac
 ### How can I build and test AuPiDoX without owning a Mac?
 This repository includes `.github/workflows/ios-ci.yml`, which runs automatically on GitHub Actions using:
 - **`ubuntu-latest`** for instant isolation & compliance checks (`~4s`).
-- **`macos-26-intel`** (Xcode 26.6 / Swift 6.0 strict concurrency / iOS 26.5 Simulator) for `plutil -lint`, `xcodegen generate`, `swiftlint --strict`, all 5 Core `XCTest` suites (`16/16`), and `MiVaultNotesUITests`.
+- **`macos-26-intel`** (Xcode 26.6 / Swift 6.0 strict concurrency / iOS 26.5 Simulator) for `plutil -lint`, `xcodegen generate`, `swiftlint --strict`, all 5 Core `XCTest` suites (`16/16`), and `AuPiDoXUITests`.
 
 ### Has AuPiDoX been tested on iOS 27?
 It is built and verified on **Xcode 26.6 / iOS 26.5 Simulator** with a minimum deployment target of **iOS 17.0**. iOS 27 Simulator verification can be added once GitHub Actions provides `xcode-27` runners.

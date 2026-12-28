@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme
+   LastUpgradeVersion = "1600"
+   version = "1.7">
+   <BuildAction
+      parallelizeBuildables = "YES"
+      buildImplicitDependencies = "YES">
+      <BuildActionEntries>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ADA9F3F52C86E9AB73F4BE9E"
+               BuildableName = "AuPiDoX.app"
+               BlueprintName = "AuPiDoX"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5C2BC90A62A6A2E1F9C6001C"
+               BuildableName = "AuPiDoXWidgets.appex"
+               BlueprintName = "AuPiDoXWidgets"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "8C0C36F3486872458FB813B9"
+               BuildableName = "CoreSecurityTests.xctest"
+               BlueprintName = "CoreSecurityTests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "278488CCEAFC9BA93BC20BEE"
+               BuildableName = "CoreStorageTests.xctest"
+               BlueprintName = "CoreStorageTests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "18621E92A6D423A92D39B5B9"
+               BuildableName = "CoreSearchTests.xctest"
+               BlueprintName = "CoreSearchTests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5A481DCEBAB99B16306B145C"
+               BuildableName = "CoreAITests.xctest"
+               BlueprintName = "CoreAITests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "29589F2A0D7B2D632F3EDE8E"
+               BuildableName = "CoreMonetizationTests.xctest"
+               BlueprintName = "CoreMonetizationTests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "EFFC20D7A70CFC21FE28F622"
+               BuildableName = "AuPiDoXUITests.xctest"
+               BlueprintName = "AuPiDoXUITests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      codeCoverageEnabled = "YES">
+      <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "8C0C36F3486872458FB813B9"
+               BuildableName = "CoreSecurityTests.xctest"
+               BlueprintName = "CoreSecurityTests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "278488CCEAFC9BA93BC20BEE"
+               BuildableName = "CoreStorageTests.xctest"
+               BlueprintName = "CoreStorageTests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "18621E92A6D423A92D39B5B9"
+               BuildableName = "CoreSearchTests.xctest"
+               BlueprintName = "CoreSearchTests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5A481DCEBAB99B16306B145C"
+               BuildableName = "CoreAITests.xctest"
+               BlueprintName = "CoreAITests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "29589F2A0D7B2D632F3EDE8E"
+               BuildableName = "CoreMonetizationTests.xctest"
+               BlueprintName = "CoreMonetizationTests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "EFFC20D7A70CFC21FE28F622"
+               BuildableName = "AuPiDoXUITests.xctest"
+               BlueprintName = "AuPiDoXUITests"
+               ReferencedContainer = "container:AuPiDoX.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+      </Testables>
+   </TestAction>
+   <LaunchAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      launchStyle = "0"
+      useCustomWorkingDirectory = "NO"
+      ignoresPersistentStateOnLaunch = "NO"
+      debugDocumentVersioning = "YES"
+      debugServiceExtension = "internal"
+      allowLocationSimulation = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "ADA9F3F52C86E9AB73F4BE9E"
+            BuildableName = "AuPiDoX.app"
+            BlueprintName = "AuPiDoX"
+            ReferencedContainer = "container:AuPiDoX.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+      <StoreKitConfigurationFileReference
+         identifier = "../../Sources/Resources/StoreKitConfig.storekit">
+      </StoreKitConfigurationFileReference>
+   </LaunchAction>
+   <ProfileAction
+      buildConfiguration = "Release"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      savedToolIdentifier = ""
+      useCustomWorkingDirectory = "NO"
+      debugDocumentVersioning = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "ADA9F3F52C86E9AB73F4BE9E"
+            BuildableName = "AuPiDoX.app"
+            BlueprintName = "AuPiDoX"
+            ReferencedContainer = "container:AuPiDoX.xcodeproj">
+         </BuildableReference>
+      </BuildableProductRunnable>
+   </ProfileAction>
+   <AnalyzeAction
+      buildConfiguration = "Debug">
+   </AnalyzeAction>
+   <ArchiveAction
+      buildConfiguration = "Release"
+      revealArchiveInOrganizer = "YES">
+   </ArchiveAction>
+</Scheme>

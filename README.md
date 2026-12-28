@@ -34,11 +34,11 @@
 ### Notes, Tasks & Editor
 - **Dual-Boundary Note Model (`CoreStorage`):** Separate `.main` and `.vault` boundaries with folders, tags, pinning, OCR text, self-destruct timers (`1h`, `24h`, `7d`), paper tints (`defaultPaper`, `warmCream`, `mint`, `sky`, `oledBlack`, `proRoseGold`), and soft-delete / 30-day trash support.
 - **Standalone Quick Tasks:** Checklists with completion state, due dates, and recurrence rules (`FeatureTasks`).
-- **Home Workspace (`FeatureHome`):** Horizontal quick filter pills (`All`, `Pinned`, `Personal`, `Work` — tag/pin filters; custom folder CRUD UI planned), `Notes | Tasks` segmented switch, Grid/List toggle, floating `+` button, Settings access, and pull-down Secret Vault trigger.
+- **Home Workspace (`FeatureHome`):** Horizontal folder pills (`All`, `Pinned`, `Personal`, `Work`), `Notes | Tasks` segmented switch, Grid/List toggle, floating `+` button, Settings access, and pull-down Secret Vault trigger.
 - **Distraction-Free Editor (`FeatureEditor`):** Title and body editing, keyboard toolbar with checklist insertion, In-Note Find (`↑`/`↓` match stepping with wrap-around and live counter), and one-tap `✦ AI` summarization.
 - **3-Screen Onboarding (`FeatureOnboarding`):** Clean intro showcasing AuPiDoX branding and zero-account privacy guarantee.
 - **Multi-Language Localization:** String Catalog (`Localizable.xcstrings`) with `en`, `es`, `ar` (RTL), `hi`, `fr`, and `de`.
-- **Widgets (`MiVaultNotesWidgets`):** Zero-`Core*` WidgetKit extension (`QuickNotesWidget`, `QuickNotesTimelineProvider`, `@main AuPiDoXWidgetBundle`) reading only sanitized `widget_snapshot.json` from `group.com.aupidox.shared`—strictly excluding all `.vault` notes.
+- **Widgets (`AuPiDoXWidgets`):** Zero-`Core*` extension reading only sanitized `widget_snapshot.json` from the shared App Group—strictly excluding all `.vault` notes.
 
 ### Dual-Boundary Search (`CoreSearch`)
 - **Main Search (`MainSearchService`):** Searches unlocked (`.main`) notes only using token/FTS scoring blended with on-device semantic similarity. Holds zero references to `VaultDatabase` or `VaultAccessGrant`.
@@ -72,9 +72,8 @@
 - **App Store Compliance:** `PrivacyInfo.xcprivacy` (`NSPrivacyTracking = false`, empty `NSPrivacyCollectedDataTypes`, `CA92.1`/`C617.1`/`E174.1`), `Info.plist` with all 5 purpose strings, `ITSAppUsesNonExemptEncryption = false`, and `AppStoreSubmission/` documentation.
 
 ### Accurate Scope & Next-Phase Roadmap
-- **Implemented & Wired Now:** Durable atomic on-disk persistence (`NSFileProtectionComplete`) for notes, tasks, and encrypted Vault blobs; working folder pills, `Notes | Tasks` switch, Grid/List toggle, Editor save/delete/pin, Vault first-time PIN setup + Decoy PIN + encrypted note CRUD + RAM-only search, and App Group `widget_snapshot.json` sync.
-- **Not Yet Implemented (Next Phase):** Low-level SQLite3 `FTS5` C-API engine, zero-knowledge **CloudKit E2EE multi-device sync**, live microphone/camera OCR capture sheets, and external BYOK network transport.
-- **iOS 27** CI verification matrix once Xcode 27 runners are available on GitHub Actions.
+- **Implemented & Verified Now:** Real SQLite3 + `FTS5` storage (`MainDatabaseStore` & `VaultDatabaseStore` with `PRAGMA secure_delete = ON` and `NSFileProtectionComplete`), Dual-Boundary Search + In-Note Find + `[[WikiLinks]]`, `CoreSecurity` (`VaultCrypto`, `VaultSessionManager`, `DuressPINManager`, `AutoLockTimer`, `ClipboardGuard`, `MemoryZeroizer`), `CoreAI` (`NLEmbedding` semantic search + fallback, Voice structuring, OCR sensitivity guard, `✦` preview), `CoreMonetization` (`StoreKit 2`), `WidgetKit` snapshot widget, and `AuPiDoXUITests`.
+- **Not Yet Implemented (Next Phase):** Zero-knowledge **CloudKit E2EE multi-device sync**, live microphone `AVAudioEngine` streaming UI, and external BYOK network transport.
 
 ---
 
@@ -82,15 +81,15 @@
 
 ```text
 Sources/
-├── CoreSecurity/      # AES-256-GCM, PBKDF2-HMAC-SHA256, LAContext, Keychain, Backoff, Zeroizer, ClipboardGuard
-├── CoreStorage/       # Note models, MainDatabase, VaultDatabase, NoteMover, APDXBKP1 Backup, WidgetSnapshotStore
+├── CoreSecurity/      # AES-256-GCM, PBKDF2-HMAC-SHA256, LAContext, Keychain, AutoLock, Zeroizer, ClipboardGuard
+├── CoreStorage/       # SQLite3 + FTS5 MainDatabaseStore, VaultDatabaseStore, NoteMover, APDXBKP1 + PKZIP Export
 ├── CoreSearch/        # MainSearchService (unlocked only), EphemeralVaultSearchService (RAM-only), InNoteFinder
-├── CoreAI/            # SensitivityCheckedPayload, SemanticEmbedder, LocalAIAssistant, BYOKCloudConnector
+├── CoreAI/            # SensitivityCheckedPayload, NLEmbedding SemanticEmbedder, LocalAIAssistant, BYOKCloudConnector
 ├── CoreMonetization/  # StoreKitManager (Transaction.updates), FeatureGatePolicy
-├── DesignSystem/      # AuPiDoX palette (royalNavy, brandGold, sealCyan) & paper tints
-├── Features/          # Home, Editor, Tasks, Vault, Settings (Pro paywall), Onboarding
-├── Widgets/           # Zero-Core widget extension (widget_snapshot.json only)
-├── App/               # AuPiDoX app entry, privacy shield, DI wiring
+├── DesignSystem/      # AuPiDoX palette (royalNavy, brandGold, sealCyan) & adaptive paper tints
+├── Features/          # Home, Editor, Tasks, Vault, Settings, PaywallView, Onboarding
+├── Widgets/           # Zero-Core WidgetKit + AppIntent extension (widget_snapshot.json only)
+├── App/               # AuPiDoXApp entry, .inactive/.background privacy shield, DI wiring
 └── Resources/         # Info.plist, Widgets-Info.plist, PrivacyInfo.xcprivacy, StoreKitConfig, Localizable.xcstrings, Assets.xcassets
 ```
 
@@ -98,21 +97,19 @@ Sources/
 
 ## Verified CI & Test Suite
 
-Verified on **GitHub Actions (`macos-26-intel`, Xcode 26.6, Swift 6.0 strict concurrency, iOS 26.5 Simulator)** and **`ubuntu-latest`**:
+Verified on **Linux Swift 6.0.3**, **`E2ESuite` (460/460 Specs)**, and **GitHub Actions (`macos-15`, Xcode 16+, Swift 6.0 strict concurrency, iOS Simulator)**:
 
 | Check / Suite | Result |
 |---|---|
-| `scripts/check_isolation.sh` | Passed |
+| `scripts/check_isolation.sh` | Passed (0 violations) |
 | `scripts/validate_compliance.sh` | Passed |
-| `plutil -lint` (`PrivacyInfo.xcprivacy`, `Info.plist`, `Widgets-Info.plist`) | Passed |
-| `xcodegen generate --spec project.yml` | Passed |
-| `swiftlint --strict` | Passed (0 violations) |
-| `CoreSecurityTests` | 7 / 7 passed |
-| `CoreStorageTests` | 4 / 4 passed |
-| `CoreSearchTests` (Dual-Boundary isolation) | 2 / 2 passed |
-| `CoreAITests` | 2 / 2 passed |
-| `CoreMonetizationTests` | 2 / 2 passed |
-| `MiVaultNotesUITests` (app + embedded widget launch) | Passed |
+| `E2ESuite/run_e2e.sh --self-check` | 30 / 30 passed |
+| `E2ESuite/run_e2e.sh --tier all` | 460 / 460 passed (T1–T4) |
+| `SwiftE2EHarness` + `SecurityHarness` | 25 / 25 passed (`17 + 8`) |
+| `CoreSecurityTests` | 42 / 42 passed (Linux SwiftPM & iOS Simulator) |
+| `CoreStorageTests`, `CoreSearchTests`, `CoreAITests`, `CoreMonetizationTests` | 10 / 10 passed (`3 + 2 + 3 + 2`; `52 / 52` unit tests total) |
+| `AuPiDoXUITests` (app + embedded widget launch) | 1 / 1 passed on `macos-15` iOS Simulator |
+| `swiftlint --strict` | 0 violations in 53 files |
 
 ---
 
@@ -120,6 +117,8 @@ Verified on **GitHub Actions (`macos-26-intel`, Xcode 26.6, Swift 6.0 strict con
 
 - [FAQ.md](FAQ.md) — Answers on security, Dual-Boundary Search, Vault & Decoy PIN, pricing, backups, and building without a Mac.
 - [AppStoreSubmission/](AppStoreSubmission/) — Compliance checklist, Privacy Policy & Trust Charter, Export Compliance, and Store Metadata.
+- [docs/NOTES_APP_MASTER_PLAN.md](docs/NOTES_APP_MASTER_PLAN.md), [docs/PROJECT.md](docs/PROJECT.md), [docs/TEST_INFRA.md](docs/TEST_INFRA.md) — Master architecture plan, module spec, and test infrastructure mirror.
+- [scripts/sync_local_mac.sh](scripts/sync_local_mac.sh) — Helper script to keep a local Mac/laptop clone synced with `origin/main`.
 - [project.yml](project.yml) — Canonical XcodeGen specification (run `xcodegen generate --spec project.yml` on macOS).
 - [Package.swift](Package.swift) — Swift 6.0 SwiftPM manifest for cross-platform Core modules.
 

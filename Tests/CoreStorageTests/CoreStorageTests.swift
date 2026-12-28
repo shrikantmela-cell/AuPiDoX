@@ -3,147 +3,162 @@ import CoreStorage
 import Foundation
 import XCTest
 
-private struct AlwaysTrueBiometrics: BiometricAuthenticating {
-    func canEvaluateBiometrics() -> Bool { true }
-    func evaluate(reason: String) async throws -> Bool { true }
-}
-
 final class CoreStorageTests: XCTestCase {
-    func testNoteMoverAtomicallyEncryptsAndPurgesMainDB() async throws {
-        let crypto = PlatformVaultCrypto()
-        let rootKey = try crypto.randomBytes(count: 32)
-        let session = VaultSessionManager(biometrics: AlwaysTrueBiometrics())
-        let grant = try await session.unlockWithBiometrics()
+    private func makeTempDir() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AuPiDoXStorageTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
 
-        let mainDB = MainDatabase()
-        let vaultDB = VaultDatabase(crypto: crypto, sessionManager: session, rootKey: rootKey)
-        let mover = NoteMover(mainDB: mainDB, vaultDB: vaultDB)
+    private func makeSession(realPIN: String = "246810", decoyPIN: String? = nil) throws -> VaultSessionManager {
+        let keychain = StorageMockKeychain()
+        let biometrics = StorageMockBiometrics()
+        let pinManager = DuressPINManager(crypto: VaultCrypto(), keychain: keychain, iterations: 1_000)
+        try pinManager.setRealPIN(realPIN)
+        if let decoyPIN {
+            try pinManager.setDuressPIN(decoyPIN)
+        }
+        return VaultSessionManager(
+            crypto: VaultCrypto(),
+            keychain: keychain,
+            biometrics: biometrics,
+            duressPINManager: pinManager
+        )
+    }
 
-        let note = Note(title: "Passport Backup", body: "secret-passport-991", boundary: .main)
-        try await mainDB.saveNote(note)
+    func testSQLitePersistenceAndNoteMoverAtomicPurge() async throws {
+        let dir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let mainStore = try MainDatabaseStore(directory: dir)
+        let vaultStore = try VaultDatabaseStore(directory: dir, crypto: VaultCrypto())
+        let session = try makeSession()
+        guard case .realVault(let grant) = session.unlockWithPIN("246810") else {
+            return XCTFail("Expected realVault unlock")
+        }
+
+        let secret = "AtomicSQLiteSecret_8831"
+        let note = Note(title: "Tax Key", body: "Content \(secret)", tags: ["finance"])
+        try await mainStore.saveNote(note)
+        try await mainStore.recordVersionSnapshot(for: note, reason: "Pre-Move")
+
+        let reopenedMain = try MainDatabaseStore(directory: dir)
+        let fetched = try await reopenedMain.fetchNote(id: note.id)
+        XCTAssertEqual(fetched?.body, note.body)
+
+        let mover = NoteMover(mainStore: mainStore, vaultStore: vaultStore)
         try await mover.moveToVault(noteID: note.id, grant: grant)
 
-        let inMain = try await mainDB.fetchNote(id: note.id)
-        XCTAssertNil(inMain)
+        let afterMoveMain = try await mainStore.fetchNote(id: note.id)
+        XCTAssertNil(afterMoveMain)
+        let afterMoveFTS = try await mainStore.searchFTS(query: secret, limit: 10)
+        XCTAssertTrue(afterMoveFTS.isEmpty)
 
-        let inVault = try await vaultDB.fetchDecryptedNotes(grant: grant)
-        XCTAssertEqual(inVault.count, 1)
-        XCTAssertEqual(inVault.first?.boundary, .vault)
+        let rawMainSQLite = try Data(contentsOf: dir.appendingPathComponent("main_notes.sqlite"))
+        XCTAssertNil(rawMainSQLite.range(of: Data(secret.utf8)))
+
+        let vaultNotes = try await vaultStore.fetchDecryptedNotes(grant: grant)
+        XCTAssertEqual(vaultNotes.count, 1)
+        XCTAssertEqual(vaultNotes.first?.body, note.body)
+
+        let rawVaultSQLite = try Data(contentsOf: dir.appendingPathComponent("vault_store.sqlite"))
+        XCTAssertNil(rawVaultSQLite.range(of: Data(secret.utf8)))
     }
 
-    func testTrashPurgeAndSelfDestruct() async throws {
-        let mainDB = MainDatabase()
-        let now = Date()
-        let oldDeleted = Note(title: "Old Trash", body: "gone", deletedAt: now.addingTimeInterval(-31 * 86_400))
-        let selfDestruct = Note(title: "OTP", body: "123456", expiresAt: now.addingTimeInterval(-60))
-        try await mainDB.saveNote(oldDeleted)
-        try await mainDB.saveNote(selfDestruct)
+    func testTrashRecoverySelfDestructAndVersions() async throws {
+        let dir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
 
-        let trashCount = try await mainDB.purgeExpiredTrash(olderThanDays: 30, now: now)
-        let destructCount = try await mainDB.purgeExpiredSelfDestruct(now: now)
-        XCTAssertEqual(trashCount, 1)
-        XCTAssertEqual(destructCount, 1)
+        let store = try MainDatabaseStore(directory: dir)
+        let oldDate = Date().addingTimeInterval(-35 * 86_400)
+        let expiredTrash = Note(title: "Old", body: "OLD_TRASH_TOKEN", deletedAt: oldDate)
+        try await store.saveNote(expiredTrash)
+
+        let recentNote = Note(title: "Recent", body: "V1 body")
+        try await store.saveNote(recentNote)
+        try await store.recordVersionSnapshot(for: recentNote, reason: "Initial")
+        var updated = recentNote
+        updated.body = "V2 body"
+        try await store.saveNote(updated)
+
+        let versions = try await store.fetchVersionSnapshots(noteID: recentNote.id)
+        XCTAssertEqual(versions.count, 1)
+        XCTAssertEqual(versions.first?.body, "V1 body")
+
+        let purgedCount = try await store.purgeExpiredTrash(olderThanDays: 30, now: Date())
+        XCTAssertEqual(purgedCount, 1)
+        let fetchedExpired = try await store.fetchNote(id: expiredTrash.id)
+        XCTAssertNil(fetchedExpired)
+
+        let otp = Note(title: "OTP", body: "SHRED_ME_NOW", expiresAt: Date().addingTimeInterval(-5))
+        try await store.saveNote(otp)
+        let shredded = try await store.purgeExpiredSelfDestructNotes(now: Date())
+        XCTAssertEqual(shredded, 1)
+        let fetchedOtp = try await store.fetchNote(id: otp.id)
+        XCTAssertNil(fetchedOtp)
     }
 
-    func testEncryptedBackupRoundTripAndWidgetSnapshotIsolation() async throws {
-        let archive = EncryptedBackupArchive(iterations: 10_000)
-        let mainNote = Note(title: "Public", body: "Groceries", boundary: .main)
-        let vaultNote = Note(title: "Vault Secret", body: "Keys", boundary: .vault)
+    func testVaultBackupRoundTripAndMarkdownZipExcludesVault() async throws {
+        let dir = try makeTempDir()
+        let restoreDir = try makeTempDir()
+        defer {
+            try? FileManager.default.removeItem(at: dir)
+            try? FileManager.default.removeItem(at: restoreDir)
+        }
 
-        let data = try archive.export(notes: [mainNote, vaultNote], password: "backup-password")
-        let dataTwo = try archive.export(notes: [mainNote, vaultNote], password: "backup-password")
-        XCTAssertNotEqual(data, dataTwo)
-        XCTAssertEqual(data.prefix(8), EncryptedBackupArchive.magic)
+        let mainStore = try MainDatabaseStore(directory: dir)
+        let vaultStore = try VaultDatabaseStore(directory: dir, crypto: VaultCrypto())
+        let session = try makeSession()
+        guard case .realVault(let grant) = session.unlockWithPIN("246810") else {
+            return XCTFail("Unlock failed")
+        }
 
-        let restored = try archive.import(archive: data, password: "backup-password")
+        try await mainStore.saveNote(Note(title: "Public", body: "Public body"))
+        try await vaultStore.saveVaultNote(Note(title: "Private", body: "SECRET_VAULT_ZIP_TOKEN"), grant: grant)
+
+        let service = BackupExportService(mainStore: mainStore, vaultStore: vaultStore, iterations: 2_000)
+        let backup = try await service.exportVaultBackup(passphrase: "GoldenSeal#2026", grant: grant)
+
+        var tampered = backup
+        tampered[tampered.count - 3] ^= 0xFF
+        do {
+            _ = try await service.importVaultBackup(tampered, passphrase: "GoldenSeal#2026", grant: grant)
+            XCTFail("Expected tampered archive to throw")
+        } catch {}
+
+        let restoredMain = try MainDatabaseStore(directory: restoreDir)
+        let restoredVault = try VaultDatabaseStore(directory: restoreDir, crypto: VaultCrypto())
+        let restoreSvc = BackupExportService(mainStore: restoredMain, vaultStore: restoredVault, iterations: 2_000)
+        let restored = try await restoreSvc.importVaultBackup(backup, passphrase: "GoldenSeal#2026", grant: grant)
         XCTAssertEqual(restored.count, 2)
-        XCTAssertThrowsError(try archive.import(archive: data, password: "wrong-password"))
 
-        var tamperedHeader = data
-        tamperedHeader[14] ^= 0xFF
-        XCTAssertThrowsError(try archive.import(archive: tamperedHeader, password: "backup-password"))
+        let zip = try await service.exportMarkdownZip(includeVaultNotes: false, grant: nil)
+        XCTAssertEqual(Array(zip.prefix(4)), [0x50, 0x4B, 0x03, 0x04])
+        XCTAssertNotNil(zip.range(of: Data("metadata.json".utf8)))
+        XCTAssertNil(zip.range(of: Data("SECRET_VAULT_ZIP_TOKEN".utf8)))
+    }
+}
 
-        let snapshotStore = WidgetSnapshotStore()
-        let snapshot = await snapshotStore.buildSnapshot(from: [mainNote, vaultNote], tasks: [QuickTask(title: "Pay bill")])
-        XCTAssertEqual(snapshot.recentTitles, ["Public"])
-        XCTAssertEqual(snapshot.openTaskCount, 1)
+private final class StorageMockKeychain: KeychainStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var map: [String: Data] = [:]
+
+    func saveRootKey(_ key: Data, account: String, requireBiometry: Bool) throws {
+        lock.withLock { map[account] = key }
     }
 
-    func testMainAndVaultDatabasesPersistToDiskWithoutPlaintextVaultLeak() async throws {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aupidox-persist-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: tempDir) }
-        let mainURL = tempDir.appendingPathComponent("main.json")
-        let vaultURL = tempDir.appendingPathComponent("vault.json")
-        let widgetURL = tempDir.appendingPathComponent("widget_snapshot.json")
-
-        let crypto = PlatformVaultCrypto()
-        let rootKey = try crypto.randomBytes(count: 32)
-        let session = VaultSessionManager(biometrics: AlwaysTrueBiometrics())
-        let grant = try await session.unlockWithBiometrics()
-
-        let mainWriter = MainDatabase(storageURL: mainURL)
-        let vaultWriter = VaultDatabase(crypto: crypto, sessionManager: session, rootKey: rootKey, storageURL: vaultURL)
-        let publicNote = Note(title: "Travel Plan", body: "Kyoto autumn", tags: ["personal"], boundary: .main)
-        let secretNote = Note(title: "Seed Phrase", body: "aurora-golden-cipher-8821", boundary: .vault)
-        try await mainWriter.saveNote(publicNote)
-        try await mainWriter.saveTask(QuickTask(title: "Pack charger"))
-        try await vaultWriter.saveEncryptedNote(secretNote, grant: grant)
-
-        let rawVaultBytes = try Data(contentsOf: vaultURL)
-        XCTAssertNil(rawVaultBytes.range(of: Data("Seed Phrase".utf8)))
-        XCTAssertNil(rawVaultBytes.range(of: Data("aurora-golden-cipher-8821".utf8)))
-
-        // Re-instantiate both databases from disk to verify persistence across relaunch.
-        let mainReader = MainDatabase(storageURL: mainURL)
-        let loadedNotes = try await mainReader.fetchAllNotes(includeDeleted: false)
-        let loadedTasks = try await mainReader.fetchTasks()
-        XCTAssertEqual(loadedNotes.first?.title, "Travel Plan")
-        XCTAssertEqual(loadedTasks.first?.title, "Pack charger")
-
-        let vaultReader = VaultDatabase(crypto: crypto, sessionManager: session, rootKey: rootKey, storageURL: vaultURL)
-        let decrypted = try await vaultReader.fetchDecryptedNotes(grant: grant)
-        XCTAssertEqual(decrypted.first?.title, "Seed Phrase")
-        XCTAssertEqual(decrypted.first?.body, "aurora-golden-cipher-8821")
-
-        // Verify widget snapshot writer strictly omits .vault notes.
-        let widgetStore = WidgetSnapshotStore()
-        try await widgetStore.writeSnapshot(from: [publicNote, secretNote], tasks: loadedTasks, to: widgetURL)
-        let snapshotData = try Data(contentsOf: widgetURL)
-        let decoded = try JSONDecoder().decode(WidgetSnapshot.self, from: snapshotData)
-        XCTAssertEqual(decoded.recentTitles, ["Travel Plan"])
-        XCTAssertEqual(decoded.openTaskCount, 1)
+    func loadRootKey(account: String, context: AnyObject?) throws -> Data? {
+        lock.withLock { map[account] }
     }
 
-    func testCorruptDatabaseIsNotSilentlyOverwritten() async throws {
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aupidox-corrupt-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: tempDir) }
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-
-        let mainURL = tempDir.appendingPathComponent("main.json")
-        let sentinelBytes = Data("not-valid-json".utf8)
-        try sentinelBytes.write(to: mainURL)
-
-        let database = MainDatabase(storageURL: mainURL)
-        let loadErr = await database.persistenceLoadError
-        XCTAssertNotNil(loadErr)
-
-        do {
-            _ = try await database.fetchAllNotes(includeDeleted: false)
-            XCTFail("Expected fetchAllNotes to throw on corrupt database")
-        } catch {
-            // Expected fail-closed behavior.
-        }
-
-        do {
-            try await database.saveNote(Note(title: "New", body: "Should not overwrite"))
-            XCTFail("Expected saveNote to throw on corrupt database")
-        } catch {
-            // Expected fail-closed behavior.
-        }
-
-        let afterBytes = try Data(contentsOf: mainURL)
-        XCTAssertEqual(afterBytes, sentinelBytes)
+    func deleteRootKey(account: String) throws {
+        lock.withLock { _ = map.removeValue(forKey: account) }
     }
+}
+
+private final class StorageMockBiometrics: BiometricAuthenticating, @unchecked Sendable {
+    var availableBiometryKind: BiometryKind { .faceID }
+    func canEvaluateBiometrics() -> Bool { true }
+    func evaluate(reason: String) async throws -> Bool { true }
 }

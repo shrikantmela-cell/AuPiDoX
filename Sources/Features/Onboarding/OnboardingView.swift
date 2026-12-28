@@ -2,60 +2,91 @@ import DesignSystem
 import SwiftUI
 
 public struct OnboardingView: View {
-    public let onFinish: () -> Void
+    @Environment(\.layoutDirection) private var layoutDirection
+    @AppStorage("aupidox.hasCompletedOnboarding") private var hasCompletedOnboarding = false
+    @State private var currentPage = 0
+    private let onComplete: () -> Void
 
-    public init(onFinish: @escaping () -> Void) {
-        self.onFinish = onFinish
+    public init(onComplete: @escaping () -> Void = {}) {
+        self.onComplete = onComplete
     }
 
     public var body: some View {
-        TabView {
-            VStack(spacing: 16) {
-                Image("AuPiDoXCompleteIcon")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 280)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                Text("Zero-Clutter Notes")
-                    .font(.title2.bold())
-                Text("Launch straight into writing with instant search and checklists.")
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal)
+        VStack(spacing: 20) {
+            HStack {
+                Spacer()
+                Button("Skip") {
+                    completeOnboarding()
+                }
+                .accessibilityLabel("Skip Onboarding")
             }
-            onboardingPage(
-                icon: "lock.shield",
-                title: "Fortress Secret Vault",
-                subtitle: "AES-256-GCM encryption, PBKDF2-HMAC-SHA256 PIN hardening, and RAM-only Vault Search."
-            )
+            .padding(.horizontal)
+
+            TabView(selection: $currentPage) {
+                onboardingSlide(
+                    title: "Zero-Clutter Notes",
+                    subtitle: "Instant launch into distraction-free writing, checklists, and paper tints.",
+                    symbol: "note.text"
+                ).tag(0)
+                onboardingSlide(
+                    title: "Isolated Secret Vault",
+                    subtitle: "Pull down to unlock AES-256-GCM encrypted notes with Face ID, PIN, or Decoy PIN.",
+                    symbol: "lock.shield.fill"
+                ).tag(1)
+                onboardingSlide(
+                    title: "Privacy-First On-Device AI",
+                    subtitle: "Voice structuring, OCR, and semantic search run locally with zero tracking.",
+                    symbol: "sparkles"
+                ).tag(2)
+            }
+            #if os(iOS)
+            .tabViewStyle(.page)
+            #endif
+
+            Button(currentPage < 2 ? "Continue" : "Get Started") {
+                if currentPage < 2 {
+                    withAnimation { currentPage += 1 }
+                } else {
+                    completeOnboarding()
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(MiTheme.royalNavy)
+            .padding(.bottom, 24)
+            .accessibilityLabel(currentPage < 2 ? "Continue Onboarding" : "Finish Onboarding")
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("AuPiDoX Onboarding (\(layoutDirection == .rightToLeft ? "RTL" : "LTR"))")
+    }
+
+    private func onboardingSlide(title: String, subtitle: String, symbol: String) -> some View {
+        ScrollView {
             VStack(spacing: 16) {
                 Image("AuPiDoXLogo")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 88, height: 88)
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
-                Text("AuPiDoX")
-                    .font(.title.bold())
-                    .foregroundStyle(MiTheme.royalNavy)
-                Text("Infinite Wisdom, Sealed in Gold")
-                    .font(.subheadline)
+                    .frame(width: 84, height: 84)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                Image(systemName: symbol)
+                    .font(.largeTitle)
                     .foregroundStyle(MiTheme.brandGold)
-                Text("100% Private. Zero Account Required.")
-                    .font(.footnote)
+                Text(title)
+                    .font(.title2.bold())
+                    .multilineTextAlignment(.center)
+                Text(subtitle)
+                    .font(.body)
                     .foregroundStyle(.secondary)
-                Button("Start Writing", action: onFinish)
-                    .buttonStyle(.borderedProminent)
-                    .tint(MiTheme.royalNavy)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
             }
+            .padding(.vertical, 32)
         }
-        .tabViewStyle(.page)
     }
 
-    private func onboardingPage(icon: String, title: String, subtitle: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: icon).font(.largeTitle).foregroundStyle(MiTheme.brandGold)
-            Text(title).font(.title2.bold())
-            Text(subtitle).multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal)
-        }
+    private func completeOnboarding() {
+        UserDefaults.standard.set(true, forKey: "aupidox.hasCompletedOnboarding")
+        hasCompletedOnboarding = true
+        onComplete()
     }
 }

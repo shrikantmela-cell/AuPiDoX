@@ -1,39 +1,133 @@
 included:
   - Sources
   - Tests
+
 excluded:
-  - .build
   - Sources/CSQLiteLinux
   - Sources/COpenSSLLinux
-  - E2ESuite
+  - .build
+  - build
+
+disabled_rules:
+  - inclusive_language
 
 opt_in_rules:
   - empty_count
-  - explicit_init
-  - sorted_imports
+  - empty_string
+  - first_where
+  - last_where
+  - contains_over_filter_count
+  - sorted_first_last
+  - unowned_variable_capture
+  - fatal_error_message
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+
+force_cast: error
+force_try: error
+force_unwrapping: error
+fatal_error_message: error
+unowned_variable_capture: error
+implicitly_unwrapped_optional: warning
 
 line_length:
-  warning: 130
-  error: 180
+  warning: 120
+  error: 160
+  ignores_comments: true
+  ignores_urls: true
+
+type_body_length:
+  warning: 350
+  error: 600
+
+file_length:
+  warning: 600
+  error: 1000
+
+function_body_length:
+  warning: 60
+  error: 120
 
 custom_rules:
-  no_print_in_sources:
-    name: "No print() in production sources"
-    regex: '\bprint\('
-    included: "Sources/.*\\.swift"
+  main_search_no_vault_types:
+    name: "Main Search Isolation"
+    included: "Sources/CoreSearch/MainSearch/.*"
+    regex: "\\b(VaultStore|VaultDatabase|VaultAccessGrant|VaultSearchableStore|vault_store)\\b"
+    match_kinds:
+      - identifier
+      - typeidentifier
+      - keyword
+      - string
+    message: "MainSearch must never reference Vault types or vault_store."
+    severity: error
+
+  core_ai_no_storage_or_security_import:
+    name: "CoreAI DAG Isolation"
+    included: "Sources/CoreAI/.*"
+    regex: "(?:^|;)[ \\t]*(?:@[A-Za-z_][A-Za-z0-9_]*(?:\\s*\\((?:[^()]|\\([^()]*\\))*\\)\\s*|\\s+)\
+      |(?:public|package|internal|fileprivate|private)\\s+)*\
+      import\\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\\s+)?(CoreStorage|CoreSecurity)\\b"
+    message: "CoreAI must remain a leaf module and never import CoreStorage or CoreSecurity."
+    severity: error
+
+  core_ai_no_vault_store_reference:
+    name: "CoreAI No Vault Store Reference"
+    included: "Sources/CoreAI/.*"
+    regex: "\\b(VaultStore|VaultDatabase|VaultAccessGrant|MainDatabase|vault_store|main_notes)\\b"
+    match_kinds:
+      - identifier
+      - typeidentifier
+      - keyword
+      - string
+    message: "CoreAI must never reference Vault or Database concrete types."
+    severity: error
+
+  widgets_no_core_imports:
+    name: "Widgets Zero Core Imports"
+    included: "Sources/Widgets/.*"
+    regex: "(?:^|;)[ \\t]*(?:@[A-Za-z_][A-Za-z0-9_]*(?:\\s*\\((?:[^()]|\\([^()]*\\))*\\)\\s*|\\s+)\
+      |(?:public|package|internal|fileprivate|private)\\s+)*\
+      import\\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\\s+)?Core(Security|Storage|Search|AI|Monetization)\\b"
+    message: "AuPiDoXWidgets must never import any Core* module."
+    severity: error
+
+  widgets_no_vault_references:
+    name: "Widgets No Vault References"
+    included: "Sources/Widgets/.*"
+    regex: "\\b(VaultStore|VaultDatabase|VaultAccessGrant|vault_store|main_notes)\\b"
+    match_kinds:
+      - identifier
+      - typeidentifier
+      - keyword
+      - string
+    message: "AuPiDoXWidgets must never reference Vault or database internals."
+    severity: error
+
+  no_unchecked_sendable_abuse:
+    name: "Audit Unchecked Sendable"
+    included: "Sources/.*"
+    regex: "@unchecked\\s+Sendable"
+    message: "Review @unchecked Sendable usage to verify internal synchronization."
     severity: warning
-  no_vault_in_main_search:
-    name: "MainSearchService must never reference VaultStore or VaultAccessGrant"
-    regex: '(VaultStore|VaultAccessGrant|vault_store\.sqlite)'
-    included: "Sources/CoreSearch/MainSearchService\\.swift"
+
+  no_third_party_analytics_or_ads:
+    name: "Zero Analytics or Ad SDKs"
+    included: "Sources/.*"
+    regex: "(?:^|;)[ \\t]*(?:@[A-Za-z_][A-Za-z0-9_]*(?:\\s*\\((?:[^()]|\\([^()]*\\))*\\)\\s*|\\s+)\
+      |(?:public|package|internal|fileprivate|private)\\s+)*\
+      import\\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\\s+)?\
+      (Firebase|GoogleMobileAds|AppTrackingTransparency|AdSupport|Mixpanel|Amplitude|Segment|Sentry|Crashlytics)\\b"
+    message: "Third-party analytics, tracking, and advertising SDKs are forbidden."
     severity: error
-  no_core_imports_in_widgets:
-    name: "Widgets must never import Core* modules"
-    regex: 'import\s+Core(Security|Storage|Search|AI|Monetization)'
-    included: "Sources/Widgets/.*\\.swift"
-    severity: error
-  no_third_party_tracking:
-    name: "Zero tracking or analytics SDK imports"
-    regex: 'import\s+(Firebase|Mixpanel|Amplitude|Segment|Facebook|Adjust|AppsFlyer|AppTrackingTransparency)'
-    included: "Sources/.*\\.swift"
+
+  no_core_spotlight_vault_indexing:
+    name: "No CoreSpotlight in Vault"
+    included: "Sources/(CoreStorage/VaultStore|CoreSearch/VaultSearch|Features/Vault)/.*"
+    regex: "\\b(CoreSpotlight|CSSearchableItem|CSSearchableIndex)\\b"
+    match_kinds:
+      - identifier
+      - typeidentifier
+      - keyword
+      - string
+    message: "Vault notes must never be indexed into CoreSpotlight."
     severity: error

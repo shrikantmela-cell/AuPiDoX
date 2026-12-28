@@ -1,5 +1,5 @@
 module CSQLiteLinux [system] {
-  header "/usr/include/sqlite3.h"
-  link "sqlite3"
-  export *
+    header "shim.h"
+    link "sqlite3"
+    export *
 }

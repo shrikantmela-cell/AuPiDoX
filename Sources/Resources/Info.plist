@@ -15,23 +15,30 @@
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
-	<string>APPL</string>
+	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Use Face ID to securely unlock your encrypted Secret Vault and keep private notes protected on this device.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>Record voice notes offline so AuPiDoX can turn speech into structured notes and checklists on your device.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Transcribe your voice memos on-device into editable notes and action items without sending audio to external servers.</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Scan documents and capture photos directly into notes or your encrypted Secret Vault.</string>
+	<string>AuPiDoX uses the camera to scan physical documents and receipts directly into your notes or encrypted Secret Vault on-device.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>AuPiDoX uses Face ID to protect and unlock your encrypted Secret Vault locally on this device.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>AuPiDoX uses the microphone when you record a voice note for on-device transcription into structured notes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Attach images from your Photo Library to notes or securely import sensitive documents into your Secret Vault.</string>
+	<string>AuPiDoX accesses photos you select so you can attach images to your notes or encrypted Secret Vault.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>AuPiDoX uses on-device speech recognition to transcribe your voice recordings into structured notes privately.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
